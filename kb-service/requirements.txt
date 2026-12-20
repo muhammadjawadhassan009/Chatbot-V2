@@ -1,0 +1,29 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+python-multipart==0.0.9
+python-dotenv==1.0.1
+nltk==3.9.1
+regex==2024.11.6
+
+# Orchestration: chunking, incremental ingestion (dedup/upsert), Qdrant integration
+llama-index-core==0.11.14
+llama-index-vector-stores-qdrant==0.3.0
+llama-index-embeddings-fastembed==0.2.0
+llama-index-readers-file==0.2.2
+docx2txt==0.8
+
+# Vector store client (talks to either local embedded mode or a hosted Qdrant instance)
+qdrant-client==1.11.3
+
+# Lightweight local embeddings (ONNX runtime, no PyTorch)
+fastembed==0.10.0
+
+# Lexical (keyword) retrieval for hybrid search — pure Python, no model
+# download, no PyTorch. rank_bm25 scores the small candidate pool vector
+# search already retrieved: no extra network round-trip, negligible CPU.
+#
+# fastembed 0.10.0 (was 0.3.6): adds the cross-encoder reranker used when
+# KB_RERANK_MODEL is set. For a FRESH deployment this is simply the version
+# to use. For an existing deployment, bge-small-en-v1.5 resolves to the same
+# model build in both versions, but reindex after upgrading to be safe.
+rank_bm25==0.2.2

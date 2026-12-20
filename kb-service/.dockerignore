@@ -1,0 +1,8 @@
+storage/
+tmp_uploads/
+tests/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+Dockerfile

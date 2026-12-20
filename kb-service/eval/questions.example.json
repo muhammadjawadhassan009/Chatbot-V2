@@ -1,0 +1,14 @@
+{
+  "tenantId": "your-tenant-id",
+  "questions": [
+    { "q": "How much are tuition fees for international undergraduates in the UK?",
+      "expect": { "sourceFile": "uk-study-guide.md", "section": "Tuition fees" } },
+    { "q": "What do I need to apply for a student visa?",
+      "expect": { "sourceFile": "uk-study-guide.md", "section": "Student visa" },
+      "country": "United Kingdom" },
+    { "q": "Do you offer help with the Canadian study permit?",
+      "expect": { "contains": "study permit" } },
+    { "q": "What is the capital of Australia?", "negative": true },
+    { "q": "Recommend me a good pizza place", "negative": true }
+  ]
+}

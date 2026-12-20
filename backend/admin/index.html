@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Insight Bot — Admin</title>
+<link rel="stylesheet" href="/admin-assets/shared.css" />
+<style>
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tabs button.active { border-color: var(--gold); color: var(--gold); }
+
+  .log-table-wrap { overflow-x: auto; }
+  table.log-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.log-table th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--text-dim); font-weight: 500; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.4px; white-space: nowrap; position: sticky; top: 0; background: var(--panel); }
+  table.log-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono); }
+  table.log-table td.wrap { white-space: normal; }
+  table.log-table tr:hover td { background: var(--panel-2); }
+  table.log-table td.ts { color: var(--text-dim); white-space: nowrap; }
+
+  .badge.open { background: var(--gold-soft); color: var(--gold); }
+  .badge.locked { background: var(--teal-soft); color: var(--teal); }
+</style>
+</head>
+<body>
+
+  <div id="originWarningBanner"></div>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Tenants</h2><span id="tenantCount" class="status-line"></span></div>
+    <div class="panel-body" id="tenantsBody"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Tenant config editor</h2>
+      <div style="display:flex; gap:8px;">
+        <select id="tenantPicker"><option value="">Select tenant…</option></select>
+        <button id="newTenantBtn">+ New tenant</button>
+        <span id="newTenantInline" style="display:none; gap:6px; align-items:center;">
+          <input type="text" id="newTenantIdInput" placeholder="tenant-id (letters, numbers, - and _)" style="width:220px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px;" />
+          <button id="newTenantConfirmBtn" class="primary">Create</button>
+          <button id="newTenantCancelBtn">Cancel</button>
+        </span>
+      </div>
+    </div>
+    <div class="panel-body">
+      <div class="status-line" style="margin-bottom:8px;">Master prompt: <span class="mono">tenant_meta.persona</span> · Branding: <span class="mono">tenant_meta.widget_title</span> / <span class="mono">widget_subtitle</span> · Channels: <span class="mono">tenant_meta.integrations.{email,whatsapp,webhook}</span></div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Voice & instructions</strong>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+          <label class="status-line">Persona / voice (optional — a few sentences on tone. Added on top of the built-in prompt, doesn't replace it.)</label>
+          <textarea id="personaInput" rows="3" placeholder="e.g. Warm and plain-spoken, avoid jargon, keep answers under 3 sentences unless asked for detail." style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:12.5px; resize:vertical;"></textarea>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label class="status-line">Custom instructions (advanced — <strong>replaces</strong> the entire built-in survey-analyst prompt, including the citation-grounding and research-domain-boundary rules. Leave blank unless you specifically need full control over the model's behavior.)</label>
+          <textarea id="masterPromptInput" rows="4" placeholder="Leave blank to use the built-in survey/research-analyst prompt (recommended)." style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:12.5px; resize:vertical;"></textarea>
+        </div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Embed snippet</strong>
+          <button id="regenerateKeyBtn">Regenerate key</button>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">
+          This is the entire integration a tenant's site needs — one script tag, pasted anywhere in their HTML.
+          The key isn't a true secret (it's sitting right here in this page's source once embedded) — its purpose
+          is per-tenant rate-limit handling and the ability to revoke/rotate one tenant's key without affecting
+          any other tenant. Regenerating immediately invalidates the old key — any site still using it will get
+          blocked until it's updated with the new snippet.
+        </div>
+        <textarea id="embedSnippet" class="mono" readonly rows="2" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:12px; resize:vertical;"></textarea>
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
+          <span id="embedCopyStatus" class="status-line"></span>
+          <button id="copyEmbedBtn">Copy</button>
+        </div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Branding / theme</strong>
+          <button id="clearThemeBtn">Reset to defaults</button>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">Overrides the widget's default colors, font, corner roundness, launcher shape, position, and (via custom CSS) anything else — every color and shadow in the widget now tracks these, nothing is hardcoded anymore. Custom CSS is scoped to the widget only via a real browser feature (CSS <span class="mono">@scope</span>) so it can't leak out and restyle your site — falls back to being ignored (not broken) on the small share of older browsers that don't support @scope yet.</div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+          <label class="status-line">Logo URL (optional — shown in the widget header, https:// only)</label>
+          <input type="text" id="themeLogoUrl" class="mono" placeholder="https://example.com/logo.png" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+          <label class="status-line">Teaser message (optional — a small bubble that pops up next to the launcher before it's opened, inviting a click. Leave blank to disable.)</label>
+          <input type="text" id="themeTeaserText" placeholder="Ask me anything about our research 👋" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:10px; margin-bottom:12px;">
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label class="status-line">Font family</label>
+            <input type="text" id="themeFontFamily" class="mono" placeholder="e.g. Georgia, serif" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label class="status-line">Corner roundness (0–40px)</label>
+            <input type="number" id="themeBorderRadius" min="0" max="40" placeholder="24" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label class="status-line">Widget position</label>
+            <select id="themePosition" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;">
+              <option value="">Default (bottom-right)</option>
+              <option value="bottom-right">Bottom-right</option>
+              <option value="bottom-left">Bottom-left</option>
+            </select>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <label class="status-line">Launcher button shape</label>
+            <select id="themeLauncherShape" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;">
+              <option value="">Default (circle)</option>
+              <option value="circle">Circle</option>
+              <option value="rounded-square">Rounded square</option>
+              <option value="square">Square</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+          <label class="status-line">Custom CSS (advanced — scoped to the widget only, applies after everything above)</label>
+          <textarea id="themeCustomCss" class="mono" rows="5" placeholder=".ib-bubble-bot { border: 2px dashed var(--ib-accent); }" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:11.5px; resize:vertical;"></textarea>
+          <details style="margin-top:4px;">
+            <summary class="status-line" style="cursor:pointer;">Class name reference (what to actually type)</summary>
+            <table style="width:100%; margin-top:6px; font-size:11px; border-collapse:collapse;">
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-launcher</td><td class="status-line">The floating round button before it's opened</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-panel</td><td class="status-line">The whole chat window</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-header</td><td class="status-line">Top bar with the title/logo</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-title / .ib-subtitle</td><td class="status-line">Header text</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-messages</td><td class="status-line">The scrolling conversation area</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-bubble-user</td><td class="status-line">The visitor's own message bubbles</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-bubble-bot</td><td class="status-line">The chatbot's reply bubbles</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-chip</td><td class="status-line">"Try asking" suggested-question pills</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-textarea</td><td class="status-line">The message input box</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-send-btn</td><td class="status-line">The send button</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-footnote</td><td class="status-line">The small "grounded to..." line at the bottom</td></tr>
+              <tr><td class="mono" style="padding:3px 8px 3px 0; white-space:nowrap;">.ib-teaser</td><td class="status-line">The pop-up bubble before opening (if enabled above)</td></tr>
+            </table>
+            <div class="status-line" style="margin-top:6px;">Also available as CSS variables inside any rule: <span class="mono">var(--ib-accent)</span>, <span class="mono">var(--ib-accent-dark)</span>, <span class="mono">var(--ib-accent-soft)</span>, <span class="mono">var(--ib-text)</span>, <span class="mono">var(--ib-text-soft)</span>, <span class="mono">var(--ib-border)</span>, <span class="mono">var(--ib-bg)</span> — these track whatever you set in the color fields above, so a custom rule stays in sync if you change those later instead of hardcoding a color that'll drift out of sync.</div>
+          </details>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+          <label class="status-line">Custom JS (advanced — for anything beyond styling: extra elements, analytics, a "powered by" line, etc. Runs once on load with an <span class="mono">ib</span> object: <span class="mono">ib.root</span>, <span class="mono">ib.panel</span>, <span class="mono">ib.messages</span>, <span class="mono">ib.sendMessage(text)</span>, <span class="mono">ib.open()</span>, <span class="mono">ib.close()</span>.)</label>
+          <textarea id="themeCustomJs" class="mono" rows="5" placeholder="ib.panel.insertAdjacentHTML('beforeend', '&lt;div style=&quot;text-align:center;font-size:10px;padding:4px;&quot;&gt;Powered by Acme Research&lt;/div&gt;');" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:11.5px; resize:vertical;"></textarea>
+        </div>
+        <div id="themeRows" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px;"></div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Suggested starter questions</strong>
+          <button id="addQuestionBtn">+ Add question</button>
+        </div>
+        <div id="questionRows" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Booking form fields</strong>
+          <button id="addFieldBtn">+ Add field</button>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">Field name is the internal key. Description is what the bot asks for AND what the extraction step uses to understand what to pull from the customer's reply.</div>
+        <div id="fieldRows" style="display:flex; flex-direction:column; gap:6px;"></div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Research domains</strong>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">This is the HARD boundary the bot enforces — if a question falls outside every domain listed here, the bot says this organization hasn't published on that topic rather than guessing. Leave empty to disable this check entirely for this tenant.</div>
+        <input type="text" id="researchDomainsInput" placeholder="Comma-separated, e.g. economy, politics-governance, public-health, social-values" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">LLM provider / models</strong>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">
+          Models are tried on OpenRouter in the order listed, left to right, on every chat turn. Once you set
+          any models here, the platform's automatic free-model safety net is skipped entirely for this tenant —
+          this list is exactly what gets requested, nothing added silently. Leave blank to keep using the
+          platform default chain (Gemini 2.5 Flash + a couple of built-in free fallbacks).
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:10px;">
+          <label class="status-line">Models (comma-separated OpenRouter slugs, tried in order)</label>
+          <input type="text" id="providerModelsInput" class="mono" placeholder="e.g. google/gemini-2.5-flash, meta-llama/llama-3.3-70b-instruct:free" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <label class="status-line">API key env var name (optional — defaults to the platform's global OPENROUTER_API_KEY)</label>
+          <input type="text" id="providerApiKeyEnvInput" class="mono" placeholder="e.g. OPENROUTER_API_KEY_CLIENT_X" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+        </div>
+        <div style="display:flex; flex-direction:column; gap:4px; margin-top:10px;">
+          <label class="status-line">Reasoning token budget (0 = off, the default. Most models never need this — but some reasoning-native models, e.g. Gemini 3.x, genuinely produce worse answers with reasoning forced off rather than just slower ones. Try 2000–8000 if a model's answers seem shallow or oddly formatted.)</label>
+          <input type="number" id="providerReasoningTokensInput" min="0" max="32000" step="500" placeholder="0" style="width:160px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+        </div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Offices</strong>
+          <button id="addOfficeBtn">+ Add office</button>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">Physical office locations, shown to visitors who ask where to reach you.</div>
+        <div id="officeRows" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+
+      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Data residency (advanced)</strong>
+        </div>
+        <div class="status-line" style="margin-bottom:8px;">
+          Optional dedicated infrastructure for this tenant. Leave any field blank to keep that piece on the
+          shared platform default — this isn't all-or-nothing, e.g. a tenant can have a dedicated database
+          while still sharing the default vector search. Config (FAQs, prompts, branding) always stays on the
+          shared platform regardless — only this tenant's own end-user data (leads, chat transcripts, and/or
+          document vectors) moves. Apply <span class="mono">db/schema-tenant-dedicated.sql</span> to a
+          dedicated database before pointing this at it.
+        </div>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <label class="status-line">Dedicated Postgres connection string (leads + conversation history)
+            <input type="text" id="residencyDbUrl" class="mono" placeholder="postgres://user:pass@host:5432/dbname" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+          </label>
+          <label class="status-line">Dedicated Qdrant URL (document vectors)
+            <input type="text" id="residencyQdrantUrl" class="mono" placeholder="https://xyz.qdrant.io" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+          </label>
+          <label class="status-line">Dedicated Qdrant API key
+            <input type="text" id="residencyQdrantKey" class="mono" placeholder="(leave blank if the dedicated instance doesn't require one)" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+          </label>
+          <label class="status-line">Dedicated Qdrant collection name (optional — defaults to the platform's standard collection name on that instance)
+            <input type="text" id="residencyQdrantCollection" class="mono" placeholder="tenant_documents" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+          </label>
+        </div>
+      </div>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <span class="status-line">Advanced: raw JSON (everything else — persona, integrations, allowed origins…)</span>
+        <button id="reloadFromJsonBtn">↻ Reload form above from JSON</button>
+      </div>
+      <textarea id="tenantEditor" spellcheck="false" style="width:100%; height:280px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:12px; font-family:var(--mono); font-size:12.5px; resize:vertical;" placeholder="Select or create a tenant to edit its JSON here…"></textarea>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+        <span id="editorStatus" class="status-line"></span>
+        <button id="saveTenantBtn" class="primary">Save &amp; reload</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Logs</h2>
+      <div class="tabs" id="logTabs"></div>
+    </div>
+    <div class="panel-body">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
+        <label class="status-line">Show
+          <select id="logLimit">
+            <option value="10">10</option>
+            <option value="25" selected>25</option>
+            <option value="50">50</option>
+            <option value="100">100</option>
+            <option value="200">200</option>
+          </select>
+          entries
+        </label>
+        <div style="display:flex; gap:8px;">
+          <button id="exportJsonBtn">Export JSON</button>
+          <button id="exportCsvBtn">Export CSV</button>
+          <button id="refreshLogsBtn">Refresh</button>
+        </div>
+      </div>
+      <div id="logsBody"><div class="empty">Loading…</div></div>
+    </div>
+  </section>
+
+<script src="/admin-assets/shared.js"></script>
+<script>
+AdminShell.mount({
+  active: "tenants",
+  title: "Tenants",
+  subtitle: "Manage tenant configuration, content, and prompts.",
+  actions: '<span id="reloadStatus" class="status-line"></span><button id="reloadBtn" class="primary">Reload tenants</button>',
+});
+
+const LOG_TYPES = ["conversations", "leads", "security", "feedback", "errors"];
+let activeLogType = "conversations";
+
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(path, {
+      credentials: "same-origin",
+      signal: AbortSignal.timeout(15_000),
+      ...options,
+    });
+  } catch (err) {
+    // fetch() throwing (not a 4xx/5xx — an actual failed response) means the
+    // request never completed: server unreachable, DNS failure, or a
+    // timeout. This is deliberately worded differently from an HTTP error.
+    if (err.name === "TimeoutError") throw new Error("Request timed out — server may be slow or unreachable.");
+    throw new Error("Network error — couldn't reach the server. Check it's running and this page was opened from its actual URL (not a local file).");
+  }
+  if (res.status === 401) {
+    window.location.href = "/admin/login";
+    throw new Error("Session expired — redirecting to login.");
+  }
+  if (!res.ok) {
+    let detail = res.statusText;
+    try { const body = await res.json(); if (body?.error) detail = body.error; } catch { /* not JSON */ }
+    throw new Error(`${res.status}: ${detail}`);
+  }
+  return res.json();
+}
+
+// Logout is handled by the sidebar (AdminShell) now.
+
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+}
+
+async function loadTenantPicker() {
+  const sel = document.getElementById("tenantPicker");
+  const current = sel.value;
+  try {
+    const data = await api("/api/admin/tenant-files");
+    sel.innerHTML = '<option value="">Select tenant…</option>' + data.tenantIds.map((id) => `<option value="${esc(id)}">${esc(id)}</option>`).join("");
+    if (current) sel.value = current;
+  } catch (err) {
+    document.getElementById("editorStatus").textContent = `Failed to list tenants: ${err.message}`;
+  }
+}
+
+// --- Structured editors (questions + booking fields) sync with the JSON
+// textarea below them. The textarea stays the single source of truth for
+// everything else (persona, integrations, etc); these two sections are
+// just a friendlier way to edit two specific arrays inside it. ---
+
+const THEME_KEYS = [
+  { key: "accent", label: "Your chat bubble & buttons" },
+  { key: "accentDark", label: "Button gradient (darker shade)" },
+  { key: "accentSoft", label: "Light fills (chip backgrounds, hover)" },
+  { key: "text", label: "Bot's chat bubble text" },
+  { key: "textSoft", label: "Secondary text (footnote, placeholders)" },
+  { key: "border", label: "Borders & dividers" },
+  { key: "bg", label: "Input box background" },
+];
+
+function getStructuredFromJsonText(jsonText) {
+  try {
+    const parsed = JSON.parse(jsonText);
+    return {
+      questions: Array.isArray(parsed.suggested_questions) ? parsed.suggested_questions : [],
+      fields: Array.isArray(parsed.tenant_meta?.booking?.fields) ? parsed.tenant_meta.booking.fields : [],
+      theme: parsed.tenant_meta?.branding?.theme && typeof parsed.tenant_meta.branding.theme === "object" ? parsed.tenant_meta.branding.theme : {},
+      offices: Array.isArray(parsed.offices) ? parsed.offices : [],
+      researchDomains: Array.isArray(parsed.survey_meta?.researchDomains) ? parsed.survey_meta.researchDomains : [],
+      dataResidency: parsed.tenant_meta?.dataResidency && typeof parsed.tenant_meta.dataResidency === "object" ? parsed.tenant_meta.dataResidency : {},
+      provider: {
+        models: Array.isArray(parsed.tenant_meta?.provider?.models) ? parsed.tenant_meta.provider.models : [],
+        apiKeyEnv: typeof parsed.tenant_meta?.provider?.apiKeyEnv === "string" ? parsed.tenant_meta.provider.apiKeyEnv : "",
+        reasoningMaxTokens: typeof parsed.tenant_meta?.provider?.reasoningMaxTokens === "number" ? parsed.tenant_meta.provider.reasoningMaxTokens : 0,
+      },
+      persona: typeof parsed.tenant_meta?.persona === "string" ? parsed.tenant_meta.persona : "",
+      masterPrompt: typeof parsed.tenant_meta?.masterPrompt === "string" ? parsed.tenant_meta.masterPrompt : "",
+    };
+  } catch {
+    return { questions: [], fields: [], theme: {}, offices: [], researchDomains: [], dataResidency: {}, provider: { models: [], apiKeyEnv: "" }, persona: "", masterPrompt: "" };
+  }
+}
+
+function applyStructuredToJsonText(jsonText, questions, fields, theme, offices, researchDomains, dataResidency, provider, persona, masterPrompt) {
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    parsed = {};
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) parsed = {};
+  parsed.suggested_questions = questions;
+  parsed.tenant_meta = parsed.tenant_meta && typeof parsed.tenant_meta === "object" ? parsed.tenant_meta : {};
+  parsed.tenant_meta.booking = parsed.tenant_meta.booking && typeof parsed.tenant_meta.booking === "object" ? parsed.tenant_meta.booking : {};
+  parsed.tenant_meta.booking.fields = fields;
+  if (persona) parsed.tenant_meta.persona = persona;
+  else delete parsed.tenant_meta.persona;
+  if (masterPrompt) parsed.tenant_meta.masterPrompt = masterPrompt;
+  else delete parsed.tenant_meta.masterPrompt;
+  parsed.tenant_meta.branding = parsed.tenant_meta.branding && typeof parsed.tenant_meta.branding === "object" ? parsed.tenant_meta.branding : {};
+  if (theme && Object.keys(theme).length) parsed.tenant_meta.branding.theme = theme;
+  else delete parsed.tenant_meta.branding.theme;
+  if (dataResidency && Object.keys(dataResidency).length) parsed.tenant_meta.dataResidency = dataResidency;
+  else delete parsed.tenant_meta.dataResidency;
+  // Top-level, like faqs/programs — flows straight into the CONTENT JSON
+  // the LLM cites from.
+  if (offices && offices.length) parsed.offices = offices;
+  else delete parsed.offices;
+  // Same pattern as the old consultancy vertical's servicedCountries boundary, for the survey vertical's
+  // topic boundary — lives in survey_meta since that's already the free-form
+  // per-survey-tenant JSON column (see db/schema.sql).
+  parsed.survey_meta = parsed.survey_meta && typeof parsed.survey_meta === "object" ? parsed.survey_meta : {};
+  if (researchDomains && researchDomains.length) parsed.survey_meta.researchDomains = researchDomains;
+  else delete parsed.survey_meta.researchDomains;
+  // Merge rather than replace — this preserves fields set directly in the
+  // raw JSON (apiUrl, fallbackProviders) that the structured form doesn't
+  // expose, while still letting the models/apiKeyEnv inputs above win for
+  // the fields they DO control.
+  const existingProvider = parsed.tenant_meta.provider && typeof parsed.tenant_meta.provider === "object" ? parsed.tenant_meta.provider : {};
+  const mergedProvider = { ...existingProvider };
+  if (provider && provider.models && provider.models.length) mergedProvider.models = provider.models;
+  else delete mergedProvider.models;
+  if (provider && provider.apiKeyEnv) mergedProvider.apiKeyEnv = provider.apiKeyEnv;
+  else delete mergedProvider.apiKeyEnv;
+  if (provider && provider.reasoningMaxTokens) mergedProvider.reasoningMaxTokens = provider.reasoningMaxTokens;
+  else delete mergedProvider.reasoningMaxTokens;
+  if (Object.keys(mergedProvider).length) parsed.tenant_meta.provider = mergedProvider;
+  else delete parsed.tenant_meta.provider;
+  return JSON.stringify(parsed, null, 2);
+}
+
+function renderThemeRows(theme) {
+  const logoInput = document.getElementById("themeLogoUrl");
+  logoInput.value = typeof theme.imageUrl === "string" ? theme.imageUrl : "";
+  if (!logoInput.dataset.bound) {
+    logoInput.dataset.bound = "1";
+    logoInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const teaserInput = document.getElementById("themeTeaserText");
+  teaserInput.value = typeof theme.teaserText === "string" ? theme.teaserText : "";
+  if (!teaserInput.dataset.bound) {
+    teaserInput.dataset.bound = "1";
+    teaserInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const fontInput = document.getElementById("themeFontFamily");  fontInput.value = typeof theme.fontFamily === "string" ? theme.fontFamily : "";
+  if (!fontInput.dataset.bound) {
+    fontInput.dataset.bound = "1";
+    fontInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const radiusInput = document.getElementById("themeBorderRadius");
+  radiusInput.value = typeof theme.borderRadius === "number" ? theme.borderRadius : "";
+  if (!radiusInput.dataset.bound) {
+    radiusInput.dataset.bound = "1";
+    radiusInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const positionSelect = document.getElementById("themePosition");
+  positionSelect.value = theme.position === "bottom-left" || theme.position === "bottom-right" ? theme.position : "";
+  if (!positionSelect.dataset.bound) {
+    positionSelect.dataset.bound = "1";
+    positionSelect.addEventListener("change", () => syncStructuredToJson());
+  }
+  const shapeSelect = document.getElementById("themeLauncherShape");
+  const validShapes = ["circle", "rounded-square", "square"];
+  shapeSelect.value = validShapes.includes(theme.launcherShape) ? theme.launcherShape : "";
+  if (!shapeSelect.dataset.bound) {
+    shapeSelect.dataset.bound = "1";
+    shapeSelect.addEventListener("change", () => syncStructuredToJson());
+  }
+  const customCssInput = document.getElementById("themeCustomCss");
+  customCssInput.value = typeof theme.customCss === "string" ? theme.customCss : "";
+  if (!customCssInput.dataset.bound) {
+    customCssInput.dataset.bound = "1";
+    customCssInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const customJsInput = document.getElementById("themeCustomJs");
+  customJsInput.value = typeof theme.customJs === "string" ? theme.customJs : "";
+  if (!customJsInput.dataset.bound) {
+    customJsInput.dataset.bound = "1";
+    customJsInput.addEventListener("input", () => syncStructuredToJson());
+  }
+  const el = document.getElementById("themeRows");
+  el.innerHTML = "";
+  const hexPattern = /^#[0-9a-fA-F]{6}$/;
+  THEME_KEYS.forEach(({ key, label }) => {
+    const value = hexPattern.test(theme[key] || "") ? theme[key] : "#809a39";
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex; flex-direction:column; gap:4px;";
+    wrap.innerHTML = `
+      <label class="status-line">${label}</label>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <input type="color" class="theme-color" data-key="${key}" value="${value}" style="width:34px; height:28px; padding:2px; background:var(--panel-2); border:1px solid var(--line); border-radius:6px; cursor:pointer;" />
+        <input type="text" class="theme-hex mono" data-key="${key}" value="${theme[key] || ""}" placeholder="unset" style="flex:1; width:0; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+      </div>`;
+    const colorInput = wrap.querySelector(".theme-color");
+    const hexInput = wrap.querySelector(".theme-hex");
+    colorInput.addEventListener("input", () => { hexInput.value = colorInput.value; syncStructuredToJson(); });
+    hexInput.addEventListener("input", () => {
+      if (hexPattern.test(hexInput.value.trim())) colorInput.value = hexInput.value.trim();
+      syncStructuredToJson();
+    });
+    el.appendChild(wrap);
+  });
+}
+
+function readThemeFromDom() {
+  const theme = {};
+  document.querySelectorAll(".theme-hex").forEach((input) => {
+    const v = input.value.trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) theme[input.dataset.key] = v;
+  });
+  const logoUrl = (document.getElementById("themeLogoUrl").value || "").trim();
+  if (/^https:\/\//i.test(logoUrl)) theme.imageUrl = logoUrl;
+  const teaserText = (document.getElementById("themeTeaserText").value || "").trim();
+  if (teaserText) theme.teaserText = teaserText;
+  const fontFamily = (document.getElementById("themeFontFamily").value || "").trim();
+  if (fontFamily) theme.fontFamily = fontFamily;
+  const radiusRaw = document.getElementById("themeBorderRadius").value;
+  if (radiusRaw !== "" && !isNaN(Number(radiusRaw))) theme.borderRadius = Number(radiusRaw);
+  const position = document.getElementById("themePosition").value;
+  if (position === "bottom-left" || position === "bottom-right") theme.position = position;
+  const launcherShape = document.getElementById("themeLauncherShape").value;
+  if (["circle", "rounded-square", "square"].includes(launcherShape)) theme.launcherShape = launcherShape;
+  const customCss = (document.getElementById("themeCustomCss").value || "").trim();
+  if (customCss) theme.customCss = customCss;
+  const customJs = (document.getElementById("themeCustomJs").value || "").trim();
+  if (customJs) theme.customJs = customJs;
+  return theme;
+}
+
+document.getElementById("clearThemeBtn").addEventListener("click", () => {
+  renderThemeRows({});
+  document.getElementById("themeLogoUrl").value = "";
+  document.querySelectorAll(".theme-hex").forEach((i) => (i.value = ""));
+  syncStructuredToJson();
+});
+
+function renderQuestionRows(questions) {
+  const el = document.getElementById("questionRows");
+  el.innerHTML = "";
+  questions.forEach((q, i) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; gap:6px;";
+    row.innerHTML = `<input type="text" class="q-input" value="${q.replace(/"/g, "&quot;")}" style="flex:1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" /><button class="q-remove">✕</button>`;
+    row.querySelector(".q-input").addEventListener("input", syncStructuredToJson);
+    row.querySelector(".q-remove").addEventListener("click", () => { questions.splice(i, 1); renderQuestionRows(questions); syncStructuredToJson(); });
+    el.appendChild(row);
+  });
+  el._questions = questions;
+}
+
+function renderFieldRows(fields) {
+  const el = document.getElementById("fieldRows");
+  el.innerHTML = "";
+  fields.forEach((f, i) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex; gap:6px; align-items:center;";
+    row.innerHTML = `
+      <input type="text" class="f-key" placeholder="field_key" value="${(f.key || "").replace(/"/g, "&quot;")}" style="width:130px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px; font-family:var(--mono);" />
+      <input type="text" class="f-label" placeholder="Description the bot/LLM sees" value="${(f.label || "").replace(/"/g, "&quot;")}" style="flex:1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <label class="status-line" style="display:flex; align-items:center; gap:4px; white-space:nowrap;"><input type="checkbox" class="f-required" ${f.required ? "checked" : ""} /> required</label>
+      <button class="f-remove">✕</button>`;
+    row.querySelector(".f-key").addEventListener("input", syncStructuredToJson);
+    row.querySelector(".f-label").addEventListener("input", syncStructuredToJson);
+    row.querySelector(".f-required").addEventListener("change", syncStructuredToJson);
+    row.querySelector(".f-remove").addEventListener("click", () => { fields.splice(i, 1); renderFieldRows(fields); syncStructuredToJson(); });
+    el.appendChild(row);
+  });
+  el._fields = fields;
+}
+
+function renderOfficeRows(offices) {
+  const el = document.getElementById("officeRows");
+  el.innerHTML = "";
+  const esc2 = (v) => String(v ?? "").replace(/"/g, "&quot;");
+  offices.forEach((o, i) => {
+    const row = document.createElement("div");
+    row.style.cssText = "display:grid; grid-template-columns: 1fr 1fr; gap:6px; border:1px solid var(--line); border-radius:6px; padding:8px; position:relative;";
+    row.innerHTML = `
+      <input type="text" class="o-country" placeholder="Country" value="${esc2(o.country)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-city" placeholder="City" value="${esc2(o.city)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-address" placeholder="Address" value="${esc2(o.address)}" style="grid-column:1 / -1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-phone" placeholder="Phone" value="${esc2(o.phone)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-email" placeholder="Email" value="${esc2(o.email)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-hours" placeholder="Hours (e.g. Mon–Fri 9am–6pm)" value="${esc2(o.hours)}" style="grid-column:1 / -1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <button class="o-remove" style="grid-column:1 / -1; justify-self:end;">✕ Remove office</button>`;
+    row.querySelectorAll("input").forEach((input) => input.addEventListener("input", syncStructuredToJson));
+    row.querySelector(".o-remove").addEventListener("click", () => { offices.splice(i, 1); renderOfficeRows(offices); syncStructuredToJson(); });
+    el.appendChild(row);
+  });
+  el._offices = offices;
+}
+
+function readQuestionsFromDom() {
+  return [...document.querySelectorAll("#questionRows .q-input")].map((i) => i.value).filter((v) => v.trim());
+}
+function readFieldsFromDom() {
+  return [...document.querySelectorAll("#fieldRows > div")].map((row) => ({
+    key: row.querySelector(".f-key").value.trim(),
+    label: row.querySelector(".f-label").value.trim(),
+    required: row.querySelector(".f-required").checked,
+  })).filter((f) => f.key);
+}
+function readOfficesFromDom() {
+  return [...document.querySelectorAll("#officeRows > div")].map((row) => ({
+    country: row.querySelector(".o-country").value.trim(),
+    city: row.querySelector(".o-city").value.trim(),
+    address: row.querySelector(".o-address").value.trim(),
+    phone: row.querySelector(".o-phone").value.trim(),
+    email: row.querySelector(".o-email").value.trim(),
+    hours: row.querySelector(".o-hours").value.trim(),
+  })).filter((o) => o.country || o.city || o.address);
+}
+function readResearchDomainsFromDom() {
+  const val = document.getElementById("researchDomainsInput").value || "";
+  return val.split(",").map((s) => s.trim()).filter(Boolean);
+}
+
+function readProviderFromDom() {
+  const modelsRaw = document.getElementById("providerModelsInput").value || "";
+  const apiKeyEnv = (document.getElementById("providerApiKeyEnvInput").value || "").trim();
+  const reasoningRaw = document.getElementById("providerReasoningTokensInput").value;
+  const out = {
+    models: modelsRaw.split(",").map((s) => s.trim()).filter(Boolean),
+    apiKeyEnv,
+  };
+  if (reasoningRaw !== "" && !isNaN(Number(reasoningRaw)) && Number(reasoningRaw) > 0) {
+    out.reasoningMaxTokens = Number(reasoningRaw);
+  }
+  return out;
+}
+
+function readDataResidencyFromDom() {
+  const dbUrl = document.getElementById("residencyDbUrl").value.trim();
+  const qdrantUrl = document.getElementById("residencyQdrantUrl").value.trim();
+  const qdrantApiKey = document.getElementById("residencyQdrantKey").value.trim();
+  const qdrantCollection = document.getElementById("residencyQdrantCollection").value.trim();
+  const out = {};
+  if (dbUrl) out.databaseUrl = dbUrl;
+  if (qdrantUrl) out.qdrantUrl = qdrantUrl;
+  if (qdrantApiKey) out.qdrantApiKey = qdrantApiKey;
+  if (qdrantCollection) out.qdrantCollection = qdrantCollection;
+  return out;
+}
+
+function syncStructuredToJson() {
+  const editor = document.getElementById("tenantEditor");
+  const persona = document.getElementById("personaInput").value;
+  const masterPrompt = document.getElementById("masterPromptInput").value;
+  editor.value = applyStructuredToJsonText(editor.value, readQuestionsFromDom(), readFieldsFromDom(), readThemeFromDom(), readOfficesFromDom(), readResearchDomainsFromDom(), readDataResidencyFromDom(), readProviderFromDom(), persona, masterPrompt);
+}
+
+function syncJsonToStructured() {
+  const editor = document.getElementById("tenantEditor");
+  const { questions, fields, theme, offices, researchDomains, dataResidency, provider, persona, masterPrompt } = getStructuredFromJsonText(editor.value || "{}");
+  renderQuestionRows(questions);
+  renderFieldRows(fields);
+  renderThemeRows(theme);
+  renderOfficeRows(offices);
+  document.getElementById("researchDomainsInput").value = researchDomains.join(", ");
+  document.getElementById("residencyDbUrl").value = dataResidency.databaseUrl || "";
+  document.getElementById("residencyQdrantUrl").value = dataResidency.qdrantUrl || "";
+  document.getElementById("residencyQdrantKey").value = dataResidency.qdrantApiKey || "";
+  document.getElementById("residencyQdrantCollection").value = dataResidency.qdrantCollection || "";
+  document.getElementById("providerModelsInput").value = (provider.models || []).join(", ");
+  document.getElementById("providerApiKeyEnvInput").value = provider.apiKeyEnv || "";
+  document.getElementById("providerReasoningTokensInput").value = provider.reasoningMaxTokens || "";
+  document.getElementById("personaInput").value = persona || "";
+  document.getElementById("masterPromptInput").value = masterPrompt || "";
+}
+
+document.getElementById("personaInput").addEventListener("input", syncStructuredToJson);
+document.getElementById("masterPromptInput").addEventListener("input", syncStructuredToJson);
+
+document.getElementById("addQuestionBtn").addEventListener("click", () => {
+  const questions = readQuestionsFromDom();
+  questions.push("");
+  renderQuestionRows(questions);
+});
+document.getElementById("addFieldBtn").addEventListener("click", () => {
+  const fields = readFieldsFromDom();
+  fields.push({ key: "", label: "", required: false });
+  renderFieldRows(fields);
+});
+document.getElementById("researchDomainsInput").addEventListener("input", syncStructuredToJson);
+["residencyDbUrl", "residencyQdrantUrl", "residencyQdrantKey", "residencyQdrantCollection"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", syncStructuredToJson);
+});
+["providerModelsInput", "providerApiKeyEnvInput", "providerReasoningTokensInput"].forEach((id) => {
+  document.getElementById(id).addEventListener("input", syncStructuredToJson);
+});
+
+document.getElementById("addOfficeBtn").addEventListener("click", () => {
+  const offices = readOfficesFromDom();
+  offices.push({ country: "", city: "", address: "", phone: "", email: "", hours: "", servesDestinations: [] });
+  renderOfficeRows(offices);
+});
+document.getElementById("reloadFromJsonBtn").addEventListener("click", syncJsonToStructured);
+
+function renderEmbedSnippet(tenantId, widgetKey) {
+  const keyAttr = widgetKey ? ` data-tenant-key="${widgetKey}"` : "";
+  const snippet = `<script src="${window.location.origin}/widget.js" data-tenant="${tenantId}"${keyAttr}><\/script>`;
+  document.getElementById("embedSnippet").value = snippet;
+  document.getElementById("embedCopyStatus").textContent = widgetKey ? "" : "No widget key set yet — save this tenant once to generate one.";
+}
+
+async function loadTenantIntoEditor(id) {
+  const editor = document.getElementById("tenantEditor");
+  const status = document.getElementById("editorStatus");
+  if (!id) {
+    editor.value = ""; editor.dataset.id = ""; renderQuestionRows([]); renderFieldRows([]); renderOfficeRows([]);
+    document.getElementById("researchDomainsInput").value = "";
+    document.getElementById("embedSnippet").value = "";
+    document.getElementById("embedCopyStatus").textContent = "";
+    ["residencyDbUrl", "residencyQdrantUrl", "residencyQdrantKey", "residencyQdrantCollection"].forEach((fid) => { document.getElementById(fid).value = ""; });
+    return;
+  }
+  status.textContent = "Loading…";
+  status.className = "status-line";
+  try {
+    const data = await api(`/api/admin/tenant/${encodeURIComponent(id)}`);
+    editor.value = data.content;
+    editor.dataset.id = id;
+    status.textContent = `Editing "${id}"`;
+    syncJsonToStructured();
+    const parsed = JSON.parse(data.content);
+    renderEmbedSnippet(id, parsed.tenant_meta?.widgetKey);
+  } catch (err) {
+    status.textContent = `Failed to load: ${err.message}`;
+    status.className = "status-line err";
+  }
+}
+
+document.getElementById("tenantPicker").addEventListener("change", (e) => loadTenantIntoEditor(e.target.value));
+
+document.getElementById("copyEmbedBtn").addEventListener("click", async () => {
+  const el = document.getElementById("embedSnippet");
+  const status = document.getElementById("embedCopyStatus");
+  if (!el.value) return;
+  try {
+    await navigator.clipboard.writeText(el.value);
+    status.textContent = "Copied";
+  } catch {
+    el.select();
+    status.textContent = "Select-all — copy failed (clipboard permission?)";
+  }
+  setTimeout(() => { status.textContent = ""; }, 2500);
+});
+
+document.getElementById("regenerateKeyBtn").addEventListener("click", async () => {
+  const id = document.getElementById("tenantEditor").dataset.id;
+  const status = document.getElementById("embedCopyStatus");
+  if (!id) { status.textContent = "Select a tenant first"; return; }
+  if (!confirm(`Regenerate the widget key for "${id}"? Any site still using the old key will be blocked from the chat API until it's updated with the new snippet.`)) return;
+  status.textContent = "Regenerating…";
+  try {
+    const data = await api(`/api/admin/tenant/${encodeURIComponent(id)}/regenerate-widget-key`, { method: "POST" });
+    renderEmbedSnippet(id, data.widgetKey);
+    // Keep the raw JSON editor in sync too, so a save right after doesn't
+    // accidentally write back the now-stale key that was in there before.
+    const parsed = JSON.parse(document.getElementById("tenantEditor").value || "{}");
+    parsed.tenant_meta = parsed.tenant_meta || {};
+    parsed.tenant_meta.widgetKey = data.widgetKey;
+    document.getElementById("tenantEditor").value = JSON.stringify(parsed, null, 2);
+    status.textContent = "Regenerated";
+    setTimeout(() => { status.textContent = ""; }, 2500);
+  } catch (err) {
+    status.textContent = `Failed: ${err.message}`;
+  }
+});
+
+document.getElementById("newTenantBtn").addEventListener("click", () => {
+  document.getElementById("newTenantBtn").style.display = "none";
+  const inline = document.getElementById("newTenantInline");
+  inline.style.display = "inline-flex";
+  const input = document.getElementById("newTenantIdInput");
+  input.value = "";
+  input.focus();
+});
+
+document.getElementById("newTenantCancelBtn").addEventListener("click", () => {
+  document.getElementById("newTenantInline").style.display = "none";
+  document.getElementById("newTenantBtn").style.display = "";
+});
+
+function createNewTenant() {
+  const raw = document.getElementById("newTenantIdInput").value;
+  const id = (raw || "").trim();
+  const status = document.getElementById("editorStatus");
+  if (!id) {
+    status.textContent = "Enter a tenant id first.";
+    status.className = "status-line err";
+    return;
+  }
+  if (!/^[a-zA-Z0-9_-]+$/.test(id)) {
+    status.textContent = "Tenant id can only contain letters, numbers, - and _.";
+    status.className = "status-line err";
+    return;
+  }
+  document.getElementById("newTenantInline").style.display = "none";
+  document.getElementById("newTenantBtn").style.display = "";
+
+  const editor = document.getElementById("tenantEditor");
+  editor.dataset.id = id;
+  editor.value = JSON.stringify({
+    tenant_meta: {
+      widget_title: "Insight Bot",
+      widget_subtitle: "Assistant",
+      persona: "",
+      provider: {},
+      allowedOrigins: [],
+      booking: {
+        fields: [
+          { key: "name", label: "Full name", required: true },
+          { key: "email", label: "Email address", required: true },
+          { key: "organization", label: "Organization", required: false },
+          { key: "requestType", label: "What do you need? (custom research / data access / media inquiry)", required: false }
+        ]
+      },
+      integrations: {
+        email: { enabled: false, smtpHost: "smtp.gmail.com", smtpPort: 465, user: "", pass: "", to: "" },
+        whatsapp: { enabled: false, phoneNumberId: "", accessToken: "", to: "" },
+        webhook: { enabled: false, url: "", headers: { "X-Webhook-Secret": "" } }
+      }
+    },
+    suggested_questions: [],
+    survey_meta: { title: "" }
+  }, null, 2);
+  document.getElementById("tenantPicker").value = "";
+  status.textContent = `Creating new tenant "${id}" — edit below, then Save.`;
+  status.className = "status-line";
+  syncJsonToStructured();
+  editor.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+document.getElementById("newTenantConfirmBtn").addEventListener("click", createNewTenant);
+document.getElementById("newTenantIdInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") createNewTenant();
+  if (e.key === "Escape") document.getElementById("newTenantCancelBtn").click();
+});
+
+document.getElementById("saveTenantBtn").addEventListener("click", async () => {
+  const editor = document.getElementById("tenantEditor");
+  const status = document.getElementById("editorStatus");
+  const id = editor.dataset.id;
+  if (!id) { status.textContent = "Pick or create a tenant first."; status.className = "status-line err"; return; }
+  status.textContent = "Saving…";
+  status.className = "status-line";
+  try {
+    const data = await api(`/api/admin/tenant/${encodeURIComponent(id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: editor.value }),
+    });
+    if (!data.ok) throw new Error(data.error || "Unknown error");
+    status.textContent = `✓ Saved${data.created ? " (new tenant)" : ""} and reloaded: ${data.tenantIds.join(", ")}`;
+    status.className = "status-line ok";
+    loadTenantPicker();
+    loadOverview();
+  } catch (err) {
+    status.textContent = `✗ ${err.message}`;
+    status.className = "status-line err";
+  }
+});
+
+async function loadOverview() {
+  const el = document.getElementById("tenantsBody");
+  try {
+    const data = await api("/api/admin/overview");
+    document.getElementById("tenantCount").textContent = `${data.tenantCount} loaded · rate limit ${data.rateLimitPerMinute}/min`;
+    const unprotected = data.tenants.filter((t) => t.unprotectedOrigin);
+    const banner = document.getElementById("originWarningBanner");
+    const loadErrorBanner = (data.loadErrors && data.loadErrors.length)
+      ? `<div class="panel" style="border-color: var(--danger); margin-bottom: 16px;">
+           <div class="panel-body" style="color: var(--danger); font-weight: 600;">
+             ⚠ ${data.loadErrors.length} tenant${data.loadErrors.length > 1 ? "s" : ""} saved but failed to load —
+             ${data.loadErrors.length > 1 ? "they are" : "it is"} NOT in the list below and NOT serving chat:<br>
+             ${data.loadErrors.map((e) => `<span class="mono">${esc(e.tenantId)}</span>: ${esc(e.error)}`).join("<br>")}
+           </div>
+         </div>`
+      : "";
+    banner.innerHTML = loadErrorBanner + (unprotected.length
+      ? `<div class="panel" style="border-color: var(--danger); margin-bottom: 16px;">
+           <div class="panel-body" style="color: var(--danger); font-weight: 600;">
+             ⚠ ${unprotected.length} tenant${unprotected.length > 1 ? "s have" : " has"} no allowedOrigins set —
+             ${unprotected.map((t) => esc(t.id)).join(", ")}. Their /api/chat is callable from any website. Set allowedOrigins before going live.
+           </div>
+         </div>`
+      : "");
+    if (!data.tenants.length) { el.innerHTML = '<div class="empty">No tenants loaded.</div>'; return; }
+    el.innerHTML = `<table>
+      <thead><tr><th>Tenant</th><th>Survey</th><th>Providers</th><th>Primary models</th><th>Chips</th><th>Origins</th><th>Channels</th></tr></thead>
+      <tbody>${data.tenants.map((t) => `
+        <tr>
+          <td><strong>${esc(t.id)}</strong><br><span class="status-line">${esc(t.title)}</span></td>
+          <td>${esc(t.surveyTitle || "—")}</td>
+          <td>${t.providerCount}</td>
+          <td class="mono">${t.primaryModels.map(esc).join("<br>")}</td>
+          <td>${t.suggestedQuestionCount}</td>
+          <td>${t.unprotectedOrigin ? '<span class="badge danger" title="Any website can embed this tenant\'s chatbot and call its API. Set allowedOrigins before going live.">⚠ unprotected — any origin</span>' : `<span class="badge locked">${t.allowedOrigins.length} allowed</span>`}</td>
+          <td>${t.enabledIntegrations.length ? t.enabledIntegrations.map(esc).join(", ") : '<span class="status-line">none</span>'}</td>
+        </tr>`).join("")}
+      </tbody>
+    </table>`;
+  } catch (err) {
+    el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
+  }
+}
+
+function renderLogTabs() {
+  const el = document.getElementById("logTabs");
+  el.innerHTML = LOG_TYPES.map((t) => `<button data-type="${t}" class="${t === activeLogType ? "active" : ""}">${t}</button>`).join("");
+  el.querySelectorAll("button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeLogType = btn.dataset.type;
+      renderLogTabs();
+      loadLogs();
+    });
+  });
+}
+
+const COLUMN_PRIORITY = ["timestamp", "tenantId", "sessionId", "intent", "type", "rating", "context", "email", "userMessage", "assistantResponse", "message", "notes"];
+const LONG_TEXT_FIELDS = new Set(["userMessage", "assistantResponse", "message", "notes", "details", "text"]);
+let currentLogEntries = [];
+
+function orderedColumns(entries) {
+  const keySet = new Set();
+  for (const e of entries) for (const k of Object.keys(e)) keySet.add(k);
+  const keys = [...keySet];
+  const priority = COLUMN_PRIORITY.filter((k) => keys.includes(k));
+  const rest = keys.filter((k) => !priority.includes(k)).sort();
+  return [...priority, ...rest];
+}
+
+function renderLogTable(entries) {
+  if (!entries.length) return '<div class="empty">No entries yet.</div>';
+  const cols = orderedColumns(entries);
+  const showViewAction = activeLogType === "conversations" && entries.some((e) => e.sessionId);
+  const rows = entries.map((e) => {
+    const cells = cols.map((c) => {
+      const raw = e[c];
+      const isLong = LONG_TEXT_FIELDS.has(c);
+      const text = raw === undefined || raw === null ? "" : typeof raw === "object" ? JSON.stringify(raw) : String(raw);
+      const cls = c === "timestamp" ? "ts" : isLong ? "wrap" : "";
+      const display = isLong && text.length > 140 ? esc(text.slice(0, 140)) + "…" : esc(text);
+      return `<td class="${cls}" title="${esc(text)}">${display}</td>`;
+    }).join("");
+    const viewCell = showViewAction
+      ? (e.sessionId ? `<td><button class="view-convo-btn" data-session="${esc(e.sessionId)}" data-tenant="${esc(e.tenantId || "")}">View chat</button></td>` : "<td></td>")
+      : "";
+    return `<tr>${cells}${viewCell}</tr>`;
+  }).join("");
+  const head = cols.map((c) => `<th>${esc(c)}</th>`).join("") + (showViewAction ? "<th></th>" : "");
+  return `<div class="log-table-wrap"><table class="log-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+function toCsv(entries) {
+  if (!entries.length) return "";
+  const cols = orderedColumns(entries);
+  const escCsv = (v) => {
+    const s = v === undefined || v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const header = cols.map(escCsv).join(",");
+  const rows = entries.map((e) => cols.map((c) => escCsv(e[c])).join(","));
+  return [header, ...rows].join("\n");
+}
+
+document.getElementById("exportJsonBtn").addEventListener("click", () => {
+  downloadFile(`${activeLogType}-export.json`, JSON.stringify(currentLogEntries, null, 2), "application/json");
+});
+document.getElementById("exportCsvBtn").addEventListener("click", () => {
+  downloadFile(`${activeLogType}-export.csv`, toCsv(currentLogEntries), "text/csv");
+});
+
+async function loadLogs() {
+  const el = document.getElementById("logsBody");
+  const n = document.getElementById("logLimit").value;
+  el.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const data = await api(`/api/admin/logs?type=${activeLogType}&n=${n}`);
+    currentLogEntries = data.entries;
+    el.innerHTML = renderLogTable(data.entries);
+    el.querySelectorAll(".view-convo-btn").forEach((btn) => {
+      btn.addEventListener("click", () => AdminShell.openConversationTranscript(btn.dataset.session, btn.dataset.tenant));
+    });
+  } catch (err) {
+    el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
+  }
+}
+
+document.getElementById("reloadBtn").addEventListener("click", async () => {
+  const status = document.getElementById("reloadStatus");
+  const btn = document.getElementById("reloadBtn");
+  btn.disabled = true;
+  status.textContent = "Reloading…";
+  status.className = "status-line";
+  try {
+    const data = await api("/api/admin/reload-tenants", { method: "POST" });
+    if (!data.ok) throw new Error(data.error || "Unknown error");
+    status.textContent = `✓ Reloaded: ${data.tenantIds.join(", ")}`;
+    status.className = "status-line ok";
+    loadOverview();
+  } catch (err) {
+    status.textContent = `✗ ${err.message} (previous config still live)`;
+    status.className = "status-line err";
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+document.getElementById("refreshLogsBtn").addEventListener("click", loadLogs);
+document.getElementById("logLimit").addEventListener("change", loadLogs);
+
+renderLogTabs();
+loadOverview();
+loadTenantPicker();
+loadLogs();
+</script>
+</body>
+</html>

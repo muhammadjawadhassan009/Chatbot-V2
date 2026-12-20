@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>Insight Bot — Knowledge Base</title>
+<link rel="stylesheet" href="/admin-assets/shared.css" />
+<style>
+  .badge.connected, .badge.completed { background: var(--teal-soft); color: var(--teal); }
+  .badge.unreachable, .badge.failed { background: var(--danger-soft); color: var(--danger); }
+  .badge.not-configured { background: var(--panel-2); color: var(--text-dim); border: 1px solid var(--line); }
+  .badge.queued { background: var(--gold-soft); color: var(--gold); }
+  .badge.processing { background: var(--teal-soft); color: var(--teal); }
+
+  .progress-bar { height: 6px; background: var(--panel-2); border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .progress-bar-fill { height: 100%; background: var(--gold); transition: width 150ms ease; }
+
+  .job-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .job-row:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Upload</h2>
+      <select id="tenantFilter"><option value="">Select tenant…</option></select>
+    </div>
+    <div class="panel-body">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
+        <input type="text" id="countryInput" placeholder="Country (optional — e.g. United Kingdom)" style="width:240px;" />
+        <input type="text" id="categoryInput" placeholder="Category (optional — e.g. study-visa)" style="width:220px;" />
+        <input type="text" id="dateInput" placeholder="Date (optional — YYYY-MM-DD)" style="width:180px;" />
+        <button id="uploadBtn" class="primary">Upload</button>
+      </div>
+      <div class="status-line" style="margin-top:6px;">Allowed: PDF, DOCX, TXT, MD, CSV, HTML, JSON — up to 25MB. Leave country/category/date blank for tenant-general content (visible for every question) — or leave them blank and let a <span class="mono">.md</span> file's own metadata block auto-fill them, same as batch upload does. Date drives recency-ranking for "latest" questions.</div>
+      <div id="uploadProgressWrap" style="display:none; margin-top:10px;">
+        <div class="status-line" id="uploadProgressLabel">Uploading…</div>
+        <div class="progress-bar"><div class="progress-bar-fill" id="uploadProgressFill" style="width:0%;"></div></div>
+      </div>
+      <div id="activeJobs" style="margin-top:12px;"></div>
+      <div id="uploadError" class="status-line err" style="margin-top:8px;"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <h2>Batch upload</h2>
+    </div>
+    <div class="panel-body">
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <input type="file" id="batchFileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
+        <button id="batchUploadBtn" class="primary">Upload all</button>
+      </div>
+      <div class="status-line" style="margin-top:6px;">
+        Select many files at once (your file picker supports multi-select — ctrl/cmd-click, or shift-click a range).
+        For each <span class="mono">.md</span> file, country/category/date are auto-detected from its own metadata block if present
+        (<span class="mono">**Country:**</span> / <span class="mono">**Category:**</span> or <span class="mono">**Research Domains:**</span> / <span class="mono">**Date:**</span> lines) —
+        no need to tag files by hand. Files without that metadata block are ingested as tenant-general content.
+      </div>
+      <div id="batchProgressWrap" style="display:none; margin-top:10px;">
+        <div class="status-line" id="batchProgressLabel">Uploading…</div>
+        <div class="progress-bar"><div class="progress-bar-fill" id="batchProgressFill" style="width:0%;"></div></div>
+      </div>
+      <div id="batchResult" style="margin-top:12px;"></div>
+      <div id="batchError" class="status-line err" style="margin-top:8px;"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Files</h2><button id="refreshFilesBtn">Refresh</button></div>
+    <div class="panel-body" id="filesBody"><div class="empty">Select a tenant to see its files.</div></div>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head"><h2>Ingestion history</h2><button id="refreshHistoryBtn">Refresh</button></div>
+    <div class="panel-body" id="historyBody"><div class="empty">Select a tenant to see ingestion history.</div></div>
+  </section>
+
+<script src="/admin-assets/shared.js"></script>
+<script>
+AdminShell.mount({
+  active: "knowledge",
+  title: "Knowledge Base",
+  subtitle: "Upload, tag, and manage the documents each tenant's chatbot can cite from.",
+  actions: '<span id="kbHealthBadge" class="badge not-configured">checking…</span>',
+});
+
+let selectedTenant = "";
+const pollingJobs = new Set();
+
+function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+function fmtDate(iso) { return iso ? new Date(iso).toLocaleString() : "—"; }
+
+async function api(path, options = {}) {
+  let res;
+  try {
+    res = await fetch(path, { credentials: "same-origin", signal: AbortSignal.timeout(20_000), ...options });
+  } catch (err) {
+    throw new Error(err.name === "TimeoutError" ? "Request timed out." : "Network error — couldn't reach the server.");
+  }
+  if (res.status === 401) { window.location.href = "/admin/login"; throw new Error("Session expired."); }
+  let data = null;
+  try { data = await res.json(); } catch {}
+  if (!res.ok) throw new Error(data?.error || `${res.status}: ${res.statusText}`);
+  return data;
+}
+
+async function checkKbHealth() {
+  const badge = document.getElementById("kbHealthBadge");
+  try {
+    const data = await api("/api/admin/kb/health");
+    if (!data.configured) {
+      badge.textContent = "not configured";
+      badge.className = "badge not-configured";
+    } else if (data.status === "connected") {
+      badge.textContent = "connected";
+      badge.className = "badge connected";
+    } else {
+      badge.textContent = "unreachable";
+      badge.className = "badge unreachable";
+      badge.title = typeof data.detail === "string" ? data.detail : "";
+    }
+  } catch (err) {
+    badge.textContent = "error checking";
+    badge.className = "badge unreachable";
+  }
+}
+
+async function loadTenantFilter() {
+  const sel = document.getElementById("tenantFilter");
+  try {
+    const data = await api("/api/admin/overview");
+    for (const t of data.tenants) {
+      const opt = document.createElement("option");
+      opt.value = t.id;
+      opt.textContent = t.id;
+      sel.appendChild(opt);
+    }
+  } catch { /* tenant picker just stays empty */ }
+}
+
+document.getElementById("tenantFilter").addEventListener("change", (e) => {
+  selectedTenant = e.target.value;
+  loadFiles();
+  loadHistory();
+});
+
+// --- Upload with real progress (XHR — fetch has no upload progress event) ---
+document.getElementById("uploadBtn").addEventListener("click", () => {
+  const fileInput = document.getElementById("fileInput");
+  const errEl = document.getElementById("uploadError");
+  errEl.textContent = "";
+  if (!selectedTenant) { errEl.textContent = "Select a tenant first."; return; }
+  if (!fileInput.files.length) { errEl.textContent = "Choose a file first."; return; }
+
+  const file = fileInput.files[0];
+  const countryInput = document.getElementById("countryInput");
+  const categoryInput = document.getElementById("categoryInput");
+  const dateInput = document.getElementById("dateInput");
+  const country = countryInput.value.trim();
+  const category = categoryInput.value.trim();
+  const date = dateInput.value.trim();
+  const form = new FormData();
+  form.append("file", file);
+  if (country) form.append("country", country);
+  if (category) form.append("category", category);
+  if (date) form.append("date", date);
+
+  const wrap = document.getElementById("uploadProgressWrap");
+  const fill = document.getElementById("uploadProgressFill");
+  const label = document.getElementById("uploadProgressLabel");
+  wrap.style.display = "block";
+  fill.style.width = "0%";
+  label.textContent = `Uploading ${file.name}…`;
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", `/api/admin/kb/${encodeURIComponent(selectedTenant)}/upload`);
+  xhr.upload.addEventListener("progress", (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      fill.style.width = pct + "%";
+      label.textContent = `Uploading ${file.name}… ${pct}%`;
+    }
+  });
+  xhr.onload = () => {
+    wrap.style.display = "none";
+    fileInput.value = "";
+    countryInput.value = "";
+    categoryInput.value = "";
+    dateInput.value = "";
+    try {
+      const data = JSON.parse(xhr.responseText);
+      if (xhr.status >= 200 && xhr.status < 300) {
+        trackJob(data.jobId, data.filename, "ingest");
+      } else {
+        errEl.textContent = data.error || `Upload failed (${xhr.status})`;
+      }
+    } catch {
+      errEl.textContent = `Upload failed (${xhr.status})`;
+    }
+  };
+  xhr.onerror = () => {
+    wrap.style.display = "none";
+    errEl.textContent = "Network error during upload — check the KB Service is reachable.";
+  };
+  xhr.send(form);
+});
+
+// --- Batch upload: many files in one request, server auto-parses each
+// file's own metadata block for country/category/date ---
+document.getElementById("batchUploadBtn").addEventListener("click", () => {
+  const fileInput = document.getElementById("batchFileInput");
+  const errEl = document.getElementById("batchError");
+  const resultEl = document.getElementById("batchResult");
+  errEl.textContent = "";
+  resultEl.innerHTML = "";
+  if (!selectedTenant) { errEl.textContent = "Select a tenant first."; return; }
+  if (!fileInput.files.length) { errEl.textContent = "Choose files first."; return; }
+
+  const files = [...fileInput.files];
+  const form = new FormData();
+  for (const f of files) form.append("files", f);
+
+  const wrap = document.getElementById("batchProgressWrap");
+  const fill = document.getElementById("batchProgressFill");
+  const label = document.getElementById("batchProgressLabel");
+  wrap.style.display = "block";
+  fill.style.width = "0%";
+  label.textContent = `Uploading ${files.length} file${files.length === 1 ? "" : "s"}…`;
+
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", `/api/admin/kb/${encodeURIComponent(selectedTenant)}/upload-batch`);
+  xhr.upload.addEventListener("progress", (e) => {
+    if (e.lengthComputable) {
+      const pct = Math.round((e.loaded / e.total) * 100);
+      fill.style.width = pct + "%";
+      label.textContent = `Uploading ${files.length} file${files.length === 1 ? "" : "s"}… ${pct}%`;
+    }
+  });
+  xhr.onload = () => {
+    wrap.style.display = "none";
+    fileInput.value = "";
+    let data;
+    try {
+      data = JSON.parse(xhr.responseText);
+    } catch {
+      errEl.textContent = `Upload failed (${xhr.status})`;
+      return;
+    }
+    if (xhr.status < 200 || xhr.status >= 300) {
+      errEl.textContent = data.error || `Upload failed (${xhr.status})`;
+      return;
+    }
+    const accepted = data.accepted || [];
+    const rejected = data.rejected || [];
+    resultEl.innerHTML = `<div class="status-line">${accepted.length} file${accepted.length === 1 ? "" : "s"} queued for ingestion${rejected.length ? `, ${rejected.length} rejected` : ""}.</div>` +
+      (rejected.length ? `<div class="status-line err" style="margin-top:4px;">${rejected.map((r) => `${esc(r.filename)}: ${esc(r.reason)}`).join("<br>")}</div>` : "");
+    if (accepted.length) trackBatchJobs(accepted);
+  };
+  xhr.onerror = () => {
+    wrap.style.display = "none";
+    errEl.textContent = "Network error during upload — check the KB Service is reachable.";
+  };
+  xhr.send(form);
+});
+
+// --- Job tracking: poll until completed/failed, then refresh files/history ---
+function renderActiveJobs(jobs) {
+  const el = document.getElementById("activeJobs");
+  if (!jobs.length) { el.innerHTML = ""; return; }
+  el.innerHTML = jobs.map((j) => `
+    <div class="job-row" id="job-${j.jobId}">
+      <span>${esc(j.kind === "reindex" ? "Re-indexing" : "Ingesting")} <strong>${esc(j.filename)}</strong></span>
+      <span class="badge ${j.status}">${esc(j.status)}</span>
+    </div>`).join("");
+}
+
+const activeJobsMap = new Map();
+
+function trackJob(jobId, filename, kind) {
+  activeJobsMap.set(jobId, { jobId, filename, kind, status: "queued" });
+  renderActiveJobs([...activeJobsMap.values()]);
+  pollJob(jobId);
+}
+
+// Single-file upload path — one job, so its own independent poll loop is
+// fine. NOT used for batch uploads (see trackBatchJobs below) — spinning up
+// one of these per file in a 282-file batch is exactly what caused most
+// files to show as "failed" despite ingesting fine server-side: 282
+// concurrent loops blow past the browser's ~6-connections-per-host limit,
+// most requests queue and time out, and the timeout gets misreported as a
+// real ingestion failure.
+async function pollJob(jobId) {
+  if (pollingJobs.has(jobId)) return;
+  pollingJobs.add(jobId);
+  try {
+    for (let i = 0; i < 60; i++) { // up to ~60s of polling
+      let data;
+      try {
+        data = await api(`/api/admin/kb/jobs/${jobId}`);
+      } catch (err) {
+        const entry = activeJobsMap.get(jobId);
+        if (entry) { entry.status = "failed"; entry.error = err.message; renderActiveJobs([...activeJobsMap.values()]); }
+        break;
+      }
+      const entry = activeJobsMap.get(jobId);
+      if (entry) { entry.status = data.status; renderActiveJobs([...activeJobsMap.values()]); }
+      if (data.status === "completed" || data.status === "failed") {
+        if (data.status === "failed") {
+          document.getElementById("uploadError").textContent = `${data.filename}: ${data.error || "Ingestion failed"}`;
+        }
+        loadFiles();
+        loadHistory();
+        setTimeout(() => { activeJobsMap.delete(jobId); renderActiveJobs([...activeJobsMap.values()]); }, 4000);
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  } finally {
+    pollingJobs.delete(jobId);
+  }
+}
+
+// Batch upload path — ONE shared poll loop for the whole batch, using the
+// tenant-wide job-list endpoint (already returns recent jobs including
+// status) instead of hitting each job's own endpoint individually. This is
+// what keeps a 282-file batch to ~1 request/second total instead of 282.
+async function trackBatchJobs(jobs) {
+  const byId = new Map(jobs.map((j) => [j.jobId, { ...j, status: "queued" }]));
+  for (const j of byId.values()) activeJobsMap.set(j.jobId, j);
+  renderActiveJobs([...activeJobsMap.values()].slice(0, 20)); // full list can be huge — cap what actually renders
+
+  const resultEl = document.getElementById("batchResult");
+  const startedAt = Date.now();
+  const maxWaitMs = 5 * 60 * 1000; // large batches genuinely take a few minutes, not 60s
+
+  while (Date.now() - startedAt < maxWaitMs) {
+    let data;
+    try {
+      data = await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/jobs?limit=${Math.max(200, byId.size)}`);
+    } catch (err) {
+      // A single failed poll tick doesn't mean the jobs failed — just wait
+      // and try again rather than marking hundreds of files "failed" for
+      // one flaky request.
+      await new Promise((r) => setTimeout(r, 2000));
+      continue;
+    }
+    for (const serverJob of data.jobs || []) {
+      const entry = byId.get(serverJob.jobId);
+      if (entry) entry.status = serverJob.status;
+    }
+
+    const all = [...byId.values()];
+    const done = all.filter((j) => j.status === "completed" || j.status === "failed");
+    const failed = all.filter((j) => j.status === "failed");
+    resultEl.innerHTML = `<div class="status-line">${done.length}/${all.length} finished (${failed.length} failed)…</div>`;
+    renderActiveJobs(all.slice(0, 20));
+
+    if (done.length === all.length) break;
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+
+  const all = [...byId.values()];
+  const failed = all.filter((j) => j.status === "failed");
+  resultEl.innerHTML = `<div class="status-line">Done: ${all.length - failed.length}/${all.length} ingested successfully${failed.length ? `, ${failed.length} failed` : ""}.</div>` +
+    (failed.length ? `<div class="status-line err" style="margin-top:4px;">${failed.slice(0, 20).map((f) => esc(f.filename)).join(", ")}${failed.length > 20 ? `, +${failed.length - 20} more` : ""}</div>` : "");
+  for (const j of all) activeJobsMap.delete(j.jobId);
+  renderActiveJobs([]);
+  loadFiles();
+  loadHistory();
+}
+
+// --- Files ---
+async function loadFiles() {
+  const el = document.getElementById("filesBody");
+  if (!selectedTenant) { el.innerHTML = '<div class="empty">Select a tenant to see its files.</div>'; return; }
+  el.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const data = await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/files`);
+    if (!data.files.length) { el.innerHTML = '<div class="empty">No files ingested yet for this tenant.</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>File</th><th>Country</th><th>Characters</th><th>Ingested</th><th></th></tr></thead><tbody>
+      ${data.files.map((f) => `
+        <tr>
+          <td class="mono">${esc(f.filename)}</td>
+          <td>${f.country ? esc(f.country) : '<span class="status-line">general</span>'}${f.category ? ` <span class="badge locked">${esc(f.category)}</span>` : ""}</td>
+          <td>${f.characters?.toLocaleString() ?? "—"}</td>
+          <td>${fmtDate(f.ingestedAt)}</td>
+          <td style="text-align:right; white-space:nowrap;">
+            <button class="reindex-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Reindex</button>
+            <button class="danger delete-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Delete</button>
+          </td>
+        </tr>`).join("")}
+      </tbody></table>`;
+    el.querySelectorAll(".reindex-btn").forEach((btn) => btn.addEventListener("click", () => reindexFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
+    el.querySelectorAll(".delete-btn").forEach((btn) => btn.addEventListener("click", () => deleteFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
+  } catch (err) {
+    el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
+  }
+}
+
+async function reindexFile(filename, country, category) {
+  const errEl = document.getElementById("uploadError");
+  errEl.textContent = "";
+  const qs = (() => { const p = new URLSearchParams(); if (country) p.set("country", country); if (category) p.set("category", category); return p.toString() ? `?${p.toString()}` : ""; })();
+  try {
+    const data = await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/files/${encodeURIComponent(filename)}/reindex${qs}`, { method: "POST" });
+    trackJob(data.jobId, data.filename, "reindex");
+  } catch (err) {
+    errEl.textContent = `Reindex failed: ${err.message}`;
+  }
+}
+
+async function deleteFile(filename, country, category) {
+  if (!confirm(`Delete "${filename}"${country ? ` (${country})` : ""}${category ? ` [${category}]` : ""}? This removes it from the knowledge base — it can be re-uploaded later if needed.`)) return;
+  const errEl = document.getElementById("uploadError");
+  errEl.textContent = "";
+  const qs = (() => { const p = new URLSearchParams(); if (country) p.set("country", country); if (category) p.set("category", category); return p.toString() ? `?${p.toString()}` : ""; })();
+  try {
+    await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/files/${encodeURIComponent(filename)}${qs}`, { method: "DELETE" });
+    loadFiles();
+    loadHistory();
+  } catch (err) {
+    errEl.textContent = `Delete failed: ${err.message}`;
+  }
+}
+
+// --- Ingestion history ---
+async function loadHistory() {
+  const el = document.getElementById("historyBody");
+  if (!selectedTenant) { el.innerHTML = '<div class="empty">Select a tenant to see ingestion history.</div>'; return; }
+  el.innerHTML = '<div class="empty">Loading…</div>';
+  try {
+    const data = await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/jobs?limit=50`);
+    if (!data.jobs.length) { el.innerHTML = '<div class="empty">No ingestion history yet.</div>'; return; }
+    el.innerHTML = `<table><thead><tr><th>File</th><th>Kind</th><th>Status</th><th>Updated</th><th>Detail</th></tr></thead><tbody>
+      ${data.jobs.map((j) => `
+        <tr>
+          <td class="mono">${esc(j.filename)}</td>
+          <td>${esc(j.kind)}</td>
+          <td><span class="badge ${esc(j.status)}">${esc(j.status)}</span></td>
+          <td>${fmtDate(j.updatedAt)}</td>
+          <td>${j.status === "failed" ? `<span class="status-line err">${esc(j.error || "")}</span>` : j.result ? `<span class="status-line">${esc(j.result.status)}${j.result.chunksWritten !== undefined ? `, ${j.result.chunksWritten} chunks` : ""}${j.result.sections !== undefined ? `, ${j.result.sections} section${j.result.sections === 1 ? "" : "s"}` : ""}</span>${j.result.tocDetected === false ? ` <span class="badge danger" title="No reliable Table of Contents was detected — this file was ingested as one whole-file chunk instead of being split by section. Check its TOC formatting.">⚠ no TOC split</span>` : ""}` : ""}</td>
+        </tr>`).join("")}
+      </tbody></table>`;
+  } catch (err) {
+    el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
+  }
+}
+
+document.getElementById("refreshFilesBtn").addEventListener("click", loadFiles);
+document.getElementById("refreshHistoryBtn").addEventListener("click", loadHistory);
+
+checkKbHealth();
+loadTenantFilter();
+setInterval(checkKbHealth, 30_000);
+</script>
+</body>
+</html>

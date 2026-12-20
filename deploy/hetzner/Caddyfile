@@ -1,0 +1,11 @@
+# Caddy terminates HTTPS (automatic certificates) and proxies to the backend.
+# {$DOMAIN} comes from the DOMAIN variable in .env.
+{$DOMAIN} {
+	# The chat answer is streamed token-by-token as plain text. By default a
+	# reverse proxy may buffer it, which makes answers appear all at once
+	# after a delay. flush_interval -1 = forward every chunk immediately.
+	# (No `encode` directive on purpose: compression buffers streamed bodies.)
+	reverse_proxy backend:3001 {
+		flush_interval -1
+	}
+}

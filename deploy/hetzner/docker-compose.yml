@@ -1,0 +1,107 @@
+# Whole stack on one Hetzner server:  Caddy (HTTPS) -> backend -> KB service -> Qdrant
+# Only Caddy publishes ports. The KB service and Qdrant are reachable ONLY
+# on the internal Docker network: they have no public exposure at all.
+name: insight-bot
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"   # without this Docker logs grow forever and fill the disk
+    max-file: "3"
+
+services:
+  qdrant:
+    # Pinned to the 1.11 line to match qdrant-client 1.11.x in kb-service
+    # (the tenant-optimised index config needs server >= 1.11).
+    image: qdrant/qdrant:v1.11.5
+    restart: unless-stopped
+    logging: *logging
+    volumes:
+      - qdrant-data:/qdrant/storage
+
+  kb-service:
+    build:
+      context: ../../kb-service
+      args:
+        KB_EMBED_MODEL: ${KB_EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+        KB_RERANK_MODEL: ${KB_RERANK_MODEL-Xenova/ms-marco-MiniLM-L-6-v2}
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - qdrant
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      KB_SERVICE_API_KEY: ${KB_SERVICE_API_KEY:?Set KB_SERVICE_API_KEY in .env}
+      KB_EMBED_MODEL: ${KB_EMBED_MODEL:-BAAI/bge-small-en-v1.5}
+      KB_RERANK_MODEL: ${KB_RERANK_MODEL-Xenova/ms-marco-MiniLM-L-6-v2}
+      KB_RERANK_POOL: ${KB_RERANK_POOL:-15}
+      KB_MIN_VECTOR_SCORE: ${KB_MIN_VECTOR_SCORE:-0}
+      KB_MIN_RERANK_SCORE: ${KB_MIN_RERANK_SCORE:-}
+    volumes:
+      - kb-data:/data
+    healthcheck:
+      # ready only after the models are loaded (see /ready in app.py)
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  backend:
+    build:
+      context: ../../backend
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      kb-service:
+        condition: service_healthy   # chat never starts against a half-warm KB service
+    environment:
+      NODE_ENV: production
+      PORT: "3001"
+      DEFAULT_TENANT: ${DEFAULT_TENANT:-datadarbar-insights}
+      PUBLIC_APP_URL: https://${DOMAIN:?Set DOMAIN in .env}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?Set OPENROUTER_API_KEY in .env}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-google/gemini-2.5-flash}
+      OPENROUTER_ROUTING: ${OPENROUTER_ROUTING:-}
+      OPENROUTER_SAFETY_NET_MODELS: ${OPENROUTER_SAFETY_NET_MODELS-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD in .env}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?Set ADMIN_SESSION_SECRET in .env}
+      KB_SERVICE_URL: http://kb-service:8000
+      KB_SERVICE_API_KEY: ${KB_SERVICE_API_KEY}
+      KB_FAST_TIMEOUT_MS: ${KB_FAST_TIMEOUT_MS:-4000}
+      KB_FAST_RETRIES: ${KB_FAST_RETRIES:-1}
+    volumes:
+      - backend-data:/app/data   # tenant configs (seeded from the image on first start)
+      - backend-logs:/app/logs   # conversation / error logs
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    logging: *logging
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data      # certificates: keep, or you hit Let's Encrypt rate limits on rebuilds
+      - caddy-config:/config
+
+volumes:
+  qdrant-data:
+  kb-data:
+  backend-data:
+  backend-logs:
+  caddy-data:
+  caddy-config:
