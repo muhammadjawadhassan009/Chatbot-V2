@@ -24,45 +24,54 @@
 </head>
 <body>
 
-  <div id="originWarningBanner"></div>
+  <div id="originWarningBanner" style="display:flex;flex-direction:column;gap:10px"></div>
 
-  <section class="panel">
-    <div class="panel-head"><h2>Tenants</h2><span id="tenantCount" class="status-line"></span></div>
-    <div class="panel-body" id="tenantsBody"><div class="empty">Loading…</div></div>
-  </section>
+  <div class="stat-strip" id="statStrip"></div>
 
   <section class="panel">
     <div class="panel-head">
+      <h2>Tenants <span id="tenantCount" class="status-line"></span></h2>
+      <input type="text" id="tenantSearch" class="search" placeholder="Search tenants…" />
+    </div>
+    <div class="panel-body" id="tenantsBody"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section class="panel" id="editorPanel">
+    <div class="panel-head">
       <h2>Tenant config editor</h2>
-      <div style="display:flex; gap:8px;">
+      <div class="tenant-bar">
         <select id="tenantPicker"><option value="">Select tenant…</option></select>
         <button id="newTenantBtn">+ New tenant</button>
         <span id="newTenantInline" style="display:none; gap:6px; align-items:center;">
-          <input type="text" id="newTenantIdInput" placeholder="tenant-id (letters, numbers, - and _)" style="width:220px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:13px;" />
+          <input type="text" id="newTenantIdInput" placeholder="tenant-id (letters, numbers, - and _)" />
           <button id="newTenantConfirmBtn" class="primary">Create</button>
           <button id="newTenantCancelBtn">Cancel</button>
         </span>
       </div>
     </div>
     <div class="panel-body">
-      <div class="status-line" style="margin-bottom:8px;">Master prompt: <span class="mono">tenant_meta.persona</span> · Branding: <span class="mono">tenant_meta.widget_title</span> / <span class="mono">widget_subtitle</span> · Channels: <span class="mono">tenant_meta.integrations.{email,whatsapp,webhook}</span></div>
+      <div class="seg" id="cfgTabs">
+        <button data-tab="ai" class="active">AI &amp; prompts</button><button data-tab="look">Appearance</button>
+        <button data-tab="content">Content</button><button data-tab="embed">Embed</button><button data-tab="adv">Advanced</button>
+      </div>
+      <div class="status-line" style="margin-bottom:14px;">Master prompt: <span class="mono">tenant_meta.persona</span> · Branding: <span class="mono">tenant_meta.widget_title</span> / <span class="mono">widget_subtitle</span> · Channels: <span class="mono">tenant_meta.integrations.{email,whatsapp,webhook}</span></div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="ai">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Voice & instructions</strong>
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+        <div class="field">
           <label class="status-line">Persona / voice (optional — a few sentences on tone. Added on top of the built-in prompt, doesn't replace it.)</label>
-          <textarea id="personaInput" rows="3" placeholder="e.g. Warm and plain-spoken, avoid jargon, keep answers under 3 sentences unless asked for detail." style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:12.5px; resize:vertical;"></textarea>
+          <textarea id="personaInput" rows="3" placeholder="e.g. Warm and plain-spoken, avoid jargon, keep answers under 3 sentences unless asked for detail."></textarea>
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
+        <div class="field">
           <label class="status-line">Custom instructions (advanced — <strong>replaces</strong> the entire built-in survey-analyst prompt, including the citation-grounding and research-domain-boundary rules. Leave blank unless you specifically need full control over the model's behavior.)</label>
-          <textarea id="masterPromptInput" rows="4" placeholder="Leave blank to use the built-in survey/research-analyst prompt (recommended)." style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:12.5px; resize:vertical;"></textarea>
+          <textarea id="masterPromptInput" rows="4" placeholder="Leave blank to use the built-in survey/research-analyst prompt (recommended)."></textarea>
         </div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="embed">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Embed snippet</strong>
           <button id="regenerateKeyBtn">Regenerate key</button>
         </div>
@@ -73,47 +82,47 @@
           any other tenant. Regenerating immediately invalidates the old key — any site still using it will get
           blocked until it's updated with the new snippet.
         </div>
-        <textarea id="embedSnippet" class="mono" readonly rows="2" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:12px; resize:vertical;"></textarea>
+        <textarea id="embedSnippet" class="mono" readonly rows="2"></textarea>
         <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:6px;">
           <span id="embedCopyStatus" class="status-line"></span>
           <button id="copyEmbedBtn">Copy</button>
         </div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="look">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Branding / theme</strong>
           <button id="clearThemeBtn">Reset to defaults</button>
         </div>
         <div class="status-line" style="margin-bottom:8px;">Overrides the widget's default colors, font, corner roundness, launcher shape, position, and (via custom CSS) anything else — every color and shadow in the widget now tracks these, nothing is hardcoded anymore. Custom CSS is scoped to the widget only via a real browser feature (CSS <span class="mono">@scope</span>) so it can't leak out and restyle your site — falls back to being ignored (not broken) on the small share of older browsers that don't support @scope yet.</div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+        <div class="field">
           <label class="status-line">Logo URL (optional — shown in the widget header, https:// only)</label>
-          <input type="text" id="themeLogoUrl" class="mono" placeholder="https://example.com/logo.png" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+          <input type="text" id="themeLogoUrl" class="mono" placeholder="https://example.com/logo.png" />
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+        <div class="field">
           <label class="status-line">Teaser message (optional — a small bubble that pops up next to the launcher before it's opened, inviting a click. Leave blank to disable.)</label>
-          <input type="text" id="themeTeaserText" placeholder="Ask me anything about our research 👋" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+          <input type="text" id="themeTeaserText" placeholder="Ask me anything about our research 👋" />
         </div>
-        <div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:10px; margin-bottom:12px;">
-          <div style="display:flex; flex-direction:column; gap:4px;">
+        <div class="cfg-grid">
+          <div class="field">
             <label class="status-line">Font family</label>
-            <input type="text" id="themeFontFamily" class="mono" placeholder="e.g. Georgia, serif" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+            <input type="text" id="themeFontFamily" class="mono" placeholder="e.g. Georgia, serif" />
           </div>
-          <div style="display:flex; flex-direction:column; gap:4px;">
+          <div class="field">
             <label class="status-line">Corner roundness (0–40px)</label>
-            <input type="number" id="themeBorderRadius" min="0" max="40" placeholder="24" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+            <input type="number" id="themeBorderRadius" min="0" max="40" placeholder="24" />
           </div>
-          <div style="display:flex; flex-direction:column; gap:4px;">
+          <div class="field">
             <label class="status-line">Widget position</label>
-            <select id="themePosition" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;">
+            <select id="themePosition">
               <option value="">Default (bottom-right)</option>
               <option value="bottom-right">Bottom-right</option>
               <option value="bottom-left">Bottom-left</option>
             </select>
           </div>
-          <div style="display:flex; flex-direction:column; gap:4px;">
+          <div class="field">
             <label class="status-line">Launcher button shape</label>
-            <select id="themeLauncherShape" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;">
+            <select id="themeLauncherShape">
               <option value="">Default (circle)</option>
               <option value="circle">Circle</option>
               <option value="rounded-square">Rounded square</option>
@@ -121,9 +130,9 @@
             </select>
           </div>
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+        <div class="field">
           <label class="status-line">Custom CSS (advanced — scoped to the widget only, applies after everything above)</label>
-          <textarea id="themeCustomCss" class="mono" rows="5" placeholder=".ib-bubble-bot { border: 2px dashed var(--ib-accent); }" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:11.5px; resize:vertical;"></textarea>
+          <textarea id="themeCustomCss" class="mono" rows="5" placeholder=".ib-bubble-bot { border: 2px dashed var(--ib-accent); }"></textarea>
           <details style="margin-top:4px;">
             <summary class="status-line" style="cursor:pointer;">Class name reference (what to actually type)</summary>
             <table style="width:100%; margin-top:6px; font-size:11px; border-collapse:collapse;">
@@ -143,23 +152,23 @@
             <div class="status-line" style="margin-top:6px;">Also available as CSS variables inside any rule: <span class="mono">var(--ib-accent)</span>, <span class="mono">var(--ib-accent-dark)</span>, <span class="mono">var(--ib-accent-soft)</span>, <span class="mono">var(--ib-text)</span>, <span class="mono">var(--ib-text-soft)</span>, <span class="mono">var(--ib-border)</span>, <span class="mono">var(--ib-bg)</span> — these track whatever you set in the color fields above, so a custom rule stays in sync if you change those later instead of hardcoding a color that'll drift out of sync.</div>
           </details>
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:12px;">
+        <div class="field">
           <label class="status-line">Custom JS (advanced — for anything beyond styling: extra elements, analytics, a "powered by" line, etc. Runs once on load with an <span class="mono">ib</span> object: <span class="mono">ib.root</span>, <span class="mono">ib.panel</span>, <span class="mono">ib.messages</span>, <span class="mono">ib.sendMessage(text)</span>, <span class="mono">ib.open()</span>, <span class="mono">ib.close()</span>.)</label>
-          <textarea id="themeCustomJs" class="mono" rows="5" placeholder="ib.panel.insertAdjacentHTML('beforeend', '&lt;div style=&quot;text-align:center;font-size:10px;padding:4px;&quot;&gt;Powered by Acme Research&lt;/div&gt;');" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:8px; font-size:11.5px; resize:vertical;"></textarea>
+          <textarea id="themeCustomJs" class="mono" rows="5" placeholder="ib.panel.insertAdjacentHTML('beforeend', '&lt;div style=&quot;text-align:center;font-size:10px;padding:4px;&quot;&gt;Powered by Acme Research&lt;/div&gt;');"></textarea>
         </div>
         <div id="themeRows" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:10px;"></div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="content">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Suggested starter questions</strong>
           <button id="addQuestionBtn">+ Add question</button>
         </div>
         <div id="questionRows" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="content">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Booking form fields</strong>
           <button id="addFieldBtn">+ Add field</button>
         </div>
@@ -167,16 +176,16 @@
         <div id="fieldRows" style="display:flex; flex-direction:column; gap:6px;"></div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="ai">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Research domains</strong>
         </div>
         <div class="status-line" style="margin-bottom:8px;">This is the HARD boundary the bot enforces — if a question falls outside every domain listed here, the bot says this organization hasn't published on that topic rather than guessing. Leave empty to disable this check entirely for this tenant.</div>
-        <input type="text" id="researchDomainsInput" placeholder="Comma-separated, e.g. economy, politics-governance, public-health, social-values" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+        <input type="text" id="researchDomainsInput" placeholder="Comma-separated, e.g. economy, politics-governance, public-health, social-values" />
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="ai">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">LLM provider / models</strong>
         </div>
         <div class="status-line" style="margin-bottom:8px;">
@@ -185,22 +194,22 @@
           this list is exactly what gets requested, nothing added silently. Leave blank to keep using the
           platform default chain (Gemini 2.5 Flash + a couple of built-in free fallbacks).
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-bottom:10px;">
+        <div class="field">
           <label class="status-line">Models (comma-separated OpenRouter slugs, tried in order)</label>
-          <input type="text" id="providerModelsInput" class="mono" placeholder="e.g. google/gemini-2.5-flash, meta-llama/llama-3.3-70b-instruct:free" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+          <input type="text" id="providerModelsInput" class="mono" placeholder="e.g. google/gemini-2.5-flash, meta-llama/llama-3.3-70b-instruct:free" />
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
+        <div class="field">
           <label class="status-line">API key env var name (optional — defaults to the platform's global OPENROUTER_API_KEY)</label>
-          <input type="text" id="providerApiKeyEnvInput" class="mono" placeholder="e.g. OPENROUTER_API_KEY_CLIENT_X" style="width:100%; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+          <input type="text" id="providerApiKeyEnvInput" class="mono" placeholder="e.g. OPENROUTER_API_KEY_CLIENT_X" />
         </div>
-        <div style="display:flex; flex-direction:column; gap:4px; margin-top:10px;">
+        <div class="field">
           <label class="status-line">Reasoning token budget (0 = off, the default. Most models never need this — but some reasoning-native models, e.g. Gemini 3.x, genuinely produce worse answers with reasoning forced off rather than just slower ones. Try 2000–8000 if a model's answers seem shallow or oddly formatted.)</label>
-          <input type="number" id="providerReasoningTokensInput" min="0" max="32000" step="500" placeholder="0" style="width:160px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px;" />
+          <input type="number" id="providerReasoningTokensInput" min="0" max="32000" step="500" placeholder="0" />
         </div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="content">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Offices</strong>
           <button id="addOfficeBtn">+ Add office</button>
         </div>
@@ -208,8 +217,8 @@
         <div id="officeRows" style="display:flex; flex-direction:column; gap:8px;"></div>
       </div>
 
-      <div style="border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+      <div class="cfg-card" data-group="adv">
+        <div class="cfg-head">
           <strong style="font-size:12.5px;">Data residency (advanced)</strong>
         </div>
         <div class="status-line" style="margin-bottom:8px;">
@@ -222,26 +231,28 @@
         </div>
         <div style="display:flex; flex-direction:column; gap:8px;">
           <label class="status-line">Dedicated Postgres connection string (leads + conversation history)
-            <input type="text" id="residencyDbUrl" class="mono" placeholder="postgres://user:pass@host:5432/dbname" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+            <input type="text" id="residencyDbUrl" class="mono" placeholder="postgres://user:pass@host:5432/dbname" />
           </label>
           <label class="status-line">Dedicated Qdrant URL (document vectors)
-            <input type="text" id="residencyQdrantUrl" class="mono" placeholder="https://xyz.qdrant.io" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+            <input type="text" id="residencyQdrantUrl" class="mono" placeholder="https://xyz.qdrant.io" />
           </label>
           <label class="status-line">Dedicated Qdrant API key
-            <input type="text" id="residencyQdrantKey" class="mono" placeholder="(leave blank if the dedicated instance doesn't require one)" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+            <input type="text" id="residencyQdrantKey" class="mono" placeholder="(leave blank if the dedicated instance doesn't require one)" />
           </label>
           <label class="status-line">Dedicated Qdrant collection name (optional — defaults to the platform's standard collection name on that instance)
-            <input type="text" id="residencyQdrantCollection" class="mono" placeholder="tenant_documents" style="width:100%; margin-top:4px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12px;" />
+            <input type="text" id="residencyQdrantCollection" class="mono" placeholder="tenant_documents" />
           </label>
         </div>
       </div>
 
+      <div class="cfg-card" data-group="adv">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
         <span class="status-line">Advanced: raw JSON (everything else — persona, integrations, allowed origins…)</span>
         <button id="reloadFromJsonBtn">↻ Reload form above from JSON</button>
       </div>
-      <textarea id="tenantEditor" spellcheck="false" style="width:100%; height:280px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:12px; font-family:var(--mono); font-size:12.5px; resize:vertical;" placeholder="Select or create a tenant to edit its JSON here…"></textarea>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
+      <textarea id="tenantEditor" spellcheck="false" style="height:280px"></textarea>
+      </div>
+      <div class="save-bar">
         <span id="editorStatus" class="status-line"></span>
         <button id="saveTenantBtn" class="primary">Save &amp; reload</button>
       </div>
@@ -254,24 +265,19 @@
       <div class="tabs" id="logTabs"></div>
     </div>
     <div class="panel-body">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; flex-wrap:wrap; gap:8px;">
-        <label class="status-line">Show
-          <select id="logLimit">
-            <option value="10">10</option>
-            <option value="25" selected>25</option>
-            <option value="50">50</option>
-            <option value="100">100</option>
-            <option value="200">200</option>
-          </select>
-          entries
+      <div class="toolbar" style="margin-bottom:12px">
+        <input type="text" id="logSearch" class="search" placeholder="Filter loaded entries…" />
+        <select id="logTenantFilter"><option value="">All tenants</option></select>
+        <label class="status-line">Rows
+          <select id="logLimit"><option value="10">10</option><option value="25" selected>25</option><option value="50">50</option><option value="100">100</option></select>
         </label>
-        <div style="display:flex; gap:8px;">
-          <button id="exportJsonBtn">Export JSON</button>
-          <button id="exportCsvBtn">Export CSV</button>
-          <button id="refreshLogsBtn">Refresh</button>
-        </div>
+        <span class="grow"></span>
+        <button id="exportJsonBtn">Export JSON</button>
+        <button id="exportCsvBtn">Export CSV</button>
+        <button id="refreshLogsBtn">Refresh</button>
       </div>
       <div id="logsBody"><div class="empty">Loading…</div></div>
+      <div class="pager" id="logPager"></div>
     </div>
   </section>
 
@@ -283,6 +289,18 @@ AdminShell.mount({
   subtitle: "Manage tenant configuration, content, and prompts.",
   actions: '<span id="reloadStatus" class="status-line"></span><button id="reloadBtn" class="primary">Reload tenants</button>',
 });
+
+
+// Tabbed tenant editor (presentation only — all field IDs/logic unchanged)
+(function () {
+  const bar = document.getElementById("cfgTabs");
+  const show = (g) => {
+    document.querySelectorAll(".cfg-card[data-group]").forEach((c) => (c.hidden = c.dataset.group !== g));
+    bar.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === g));
+  };
+  bar.addEventListener("click", (e) => e.target.dataset.tab && show(e.target.dataset.tab));
+  show("ai");
+})();
 
 const LOG_TYPES = ["conversations", "leads", "security", "feedback", "errors"];
 let activeLogType = "conversations";
@@ -477,8 +495,8 @@ function renderThemeRows(theme) {
     wrap.innerHTML = `
       <label class="status-line">${label}</label>
       <div style="display:flex; gap:6px; align-items:center;">
-        <input type="color" class="theme-color" data-key="${key}" value="${value}" style="width:34px; height:28px; padding:2px; background:var(--panel-2); border:1px solid var(--line); border-radius:6px; cursor:pointer;" />
-        <input type="text" class="theme-hex mono" data-key="${key}" value="${theme[key] || ""}" placeholder="unset" style="flex:1; width:0; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:6px 8px; font-size:11.5px;" />
+        <input type="color" class="theme-color" data-key="${key}" value="${value}" />
+        <input type="text" class="theme-hex mono" data-key="${key}" value="${theme[key] || ""}" placeholder="unset" />
       </div>`;
     const colorInput = wrap.querySelector(".theme-color");
     const hexInput = wrap.querySelector(".theme-hex");
@@ -529,7 +547,7 @@ function renderQuestionRows(questions) {
   questions.forEach((q, i) => {
     const row = document.createElement("div");
     row.style.cssText = "display:flex; gap:6px;";
-    row.innerHTML = `<input type="text" class="q-input" value="${q.replace(/"/g, "&quot;")}" style="flex:1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" /><button class="q-remove">✕</button>`;
+    row.innerHTML = `<input type="text" class="q-input" value="${q.replace(/"/g, "&quot;")}" /><button class="q-remove">✕</button>`;
     row.querySelector(".q-input").addEventListener("input", syncStructuredToJson);
     row.querySelector(".q-remove").addEventListener("click", () => { questions.splice(i, 1); renderQuestionRows(questions); syncStructuredToJson(); });
     el.appendChild(row);
@@ -544,8 +562,8 @@ function renderFieldRows(fields) {
     const row = document.createElement("div");
     row.style.cssText = "display:flex; gap:6px; align-items:center;";
     row.innerHTML = `
-      <input type="text" class="f-key" placeholder="field_key" value="${(f.key || "").replace(/"/g, "&quot;")}" style="width:130px; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:12.5px; font-family:var(--mono);" />
-      <input type="text" class="f-label" placeholder="Description the bot/LLM sees" value="${(f.label || "").replace(/"/g, "&quot;")}" style="flex:1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="f-key" placeholder="field_key" value="${(f.key || "").replace(/"/g, "&quot;")}" />
+      <input type="text" class="f-label" placeholder="Description the bot/LLM sees" value="${(f.label || "").replace(/"/g, "&quot;")}" />
       <label class="status-line" style="display:flex; align-items:center; gap:4px; white-space:nowrap;"><input type="checkbox" class="f-required" ${f.required ? "checked" : ""} /> required</label>
       <button class="f-remove">✕</button>`;
     row.querySelector(".f-key").addEventListener("input", syncStructuredToJson);
@@ -565,12 +583,12 @@ function renderOfficeRows(offices) {
     const row = document.createElement("div");
     row.style.cssText = "display:grid; grid-template-columns: 1fr 1fr; gap:6px; border:1px solid var(--line); border-radius:6px; padding:8px; position:relative;";
     row.innerHTML = `
-      <input type="text" class="o-country" placeholder="Country" value="${esc2(o.country)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
-      <input type="text" class="o-city" placeholder="City" value="${esc2(o.city)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
-      <input type="text" class="o-address" placeholder="Address" value="${esc2(o.address)}" style="grid-column:1 / -1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
-      <input type="text" class="o-phone" placeholder="Phone" value="${esc2(o.phone)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
-      <input type="text" class="o-email" placeholder="Email" value="${esc2(o.email)}" style="background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
-      <input type="text" class="o-hours" placeholder="Hours (e.g. Mon–Fri 9am–6pm)" value="${esc2(o.hours)}" style="grid-column:1 / -1; background:var(--panel-2); color:var(--text); border:1px solid var(--line); border-radius:6px; padding:7px 10px; font-size:13px;" />
+      <input type="text" class="o-country" placeholder="Country" value="${esc2(o.country)}" />
+      <input type="text" class="o-city" placeholder="City" value="${esc2(o.city)}" />
+      <input type="text" class="o-address" placeholder="Address" value="${esc2(o.address)}" />
+      <input type="text" class="o-phone" placeholder="Phone" value="${esc2(o.phone)}" />
+      <input type="text" class="o-email" placeholder="Email" value="${esc2(o.email)}" />
+      <input type="text" class="o-hours" placeholder="Hours (e.g. Mon–Fri 9am–6pm)" value="${esc2(o.hours)}" />
       <button class="o-remove" style="grid-column:1 / -1; justify-self:end;">✕ Remove office</button>`;
     row.querySelectorAll("input").forEach((input) => input.addEventListener("input", syncStructuredToJson));
     row.querySelector(".o-remove").addEventListener("click", () => { offices.splice(i, 1); renderOfficeRows(offices); syncStructuredToJson(); });
@@ -851,49 +869,65 @@ document.getElementById("saveTenantBtn").addEventListener("click", async () => {
   }
 });
 
+let allTenants = [];
+
 async function loadOverview() {
   const el = document.getElementById("tenantsBody");
   try {
     const data = await api("/api/admin/overview");
-    document.getElementById("tenantCount").textContent = `${data.tenantCount} loaded · rate limit ${data.rateLimitPerMinute}/min`;
+    allTenants = data.tenants;
+    document.getElementById("tenantCount").textContent = `· ${data.tenantCount}`;
     const unprotected = data.tenants.filter((t) => t.unprotectedOrigin);
-    const banner = document.getElementById("originWarningBanner");
-    const loadErrorBanner = (data.loadErrors && data.loadErrors.length)
-      ? `<div class="panel" style="border-color: var(--danger); margin-bottom: 16px;">
-           <div class="panel-body" style="color: var(--danger); font-weight: 600;">
-             ⚠ ${data.loadErrors.length} tenant${data.loadErrors.length > 1 ? "s" : ""} saved but failed to load —
-             ${data.loadErrors.length > 1 ? "they are" : "it is"} NOT in the list below and NOT serving chat:<br>
-             ${data.loadErrors.map((e) => `<span class="mono">${esc(e.tenantId)}</span>: ${esc(e.error)}`).join("<br>")}
-           </div>
-         </div>`
-      : "";
-    banner.innerHTML = loadErrorBanner + (unprotected.length
-      ? `<div class="panel" style="border-color: var(--danger); margin-bottom: 16px;">
-           <div class="panel-body" style="color: var(--danger); font-weight: 600;">
-             ⚠ ${unprotected.length} tenant${unprotected.length > 1 ? "s have" : " has"} no allowedOrigins set —
-             ${unprotected.map((t) => esc(t.id)).join(", ")}. Their /api/chat is callable from any website. Set allowedOrigins before going live.
-           </div>
-         </div>`
-      : "");
-    if (!data.tenants.length) { el.innerHTML = '<div class="empty">No tenants loaded.</div>'; return; }
-    el.innerHTML = `<table>
-      <thead><tr><th>Tenant</th><th>Survey</th><th>Providers</th><th>Primary models</th><th>Chips</th><th>Origins</th><th>Channels</th></tr></thead>
-      <tbody>${data.tenants.map((t) => `
-        <tr>
-          <td><strong>${esc(t.id)}</strong><br><span class="status-line">${esc(t.title)}</span></td>
-          <td>${esc(t.surveyTitle || "—")}</td>
-          <td>${t.providerCount}</td>
-          <td class="mono">${t.primaryModels.map(esc).join("<br>")}</td>
-          <td>${t.suggestedQuestionCount}</td>
-          <td>${t.unprotectedOrigin ? '<span class="badge danger" title="Any website can embed this tenant\'s chatbot and call its API. Set allowedOrigins before going live.">⚠ unprotected — any origin</span>' : `<span class="badge locked">${t.allowedOrigins.length} allowed</span>`}</td>
-          <td>${t.enabledIntegrations.length ? t.enabledIntegrations.map(esc).join(", ") : '<span class="status-line">none</span>'}</td>
-        </tr>`).join("")}
-      </tbody>
-    </table>`;
+    const errs = data.loadErrors || [];
+    document.getElementById("statStrip").innerHTML = [
+      [data.tenantCount, "Tenants loaded", ""],
+      [data.tenants.reduce((n, t) => n + (t.suggestedQuestionCount || 0), 0), "Starter questions", ""],
+      [`${data.rateLimitPerMinute}/min`, "Rate limit", ""],
+      [unprotected.length, "Unprotected origins", unprotected.length ? "warn" : ""],
+      [errs.length, "Failed to load", errs.length ? "warn" : ""],
+    ].map(([n, l, c]) => `<div class="stat ${c}"><div class="n">${esc(n)}</div><div class="l">${l}</div></div>`).join("");
+    document.getElementById("originWarningBanner").innerHTML =
+      (errs.length ? `<div class="banner">⚠ ${errs.length} tenant${errs.length > 1 ? "s" : ""} saved but failed to load — NOT serving chat:<br>${errs.map((x) => `<span class="mono">${esc(x.tenantId)}</span>: ${esc(x.error)}`).join("<br>")}</div>` : "") +
+      (unprotected.length ? `<div class="banner">⚠ No allowedOrigins set for ${unprotected.map((t) => esc(t.id)).join(", ")}. Their /api/chat is callable from any website — set allowedOrigins before going live.</div>` : "");
+    const sel = document.getElementById("logTenantFilter");
+    sel.innerHTML = '<option value="">All tenants</option>' + data.tenants.map((t) => `<option value="${esc(t.id)}">${esc(t.id)}</option>`).join("");
+    renderTenantCards();
   } catch (err) {
     el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
   }
 }
+
+function renderTenantCards() {
+  const el = document.getElementById("tenantsBody");
+  const q = document.getElementById("tenantSearch").value.trim().toLowerCase();
+  const list = allTenants.filter((t) => !q || [t.id, t.title, t.surveyTitle, ...(t.primaryModels || [])].some((s) => String(s || "").toLowerCase().includes(q)));
+  if (!allTenants.length) { el.innerHTML = '<div class="empty">No tenants loaded.</div>'; return; }
+  if (!list.length) { el.innerHTML = '<div class="empty">No tenants match your search.</div>'; return; }
+  el.innerHTML = `<div class="card-grid">${list.map((t) => `
+    <div class="tcard">
+      <div class="tcard-top">
+        <div><strong>${esc(t.id)}</strong><div class="status-line">${esc(t.title || "")}</div></div>
+        ${t.unprotectedOrigin
+          ? '<span class="badge danger" title="Any website can embed this chatbot. Set allowedOrigins.">⚠ open</span>'
+          : `<span class="badge locked">${t.allowedOrigins.length} origin${t.allowedOrigins.length === 1 ? "" : "s"}</span>`}
+      </div>
+      <div class="desc">${esc(t.surveyTitle || "No survey title")}</div>
+      <div class="tcard-meta">
+        <span class="badge neutral">${t.providerCount} provider${t.providerCount === 1 ? "" : "s"}</span>
+        <span class="badge neutral">${t.suggestedQuestionCount} chips</span>
+        ${t.enabledIntegrations.map((i) => `<span class="badge teal">${esc(i)}</span>`).join("")}
+      </div>
+      <div class="mono status-line">${t.primaryModels.map(esc).join("<br>") || "default models"}</div>
+      <div class="tcard-foot"><span></span><button class="primary cfg-open" data-id="${esc(t.id)}">Configure</button></div>
+    </div>`).join("")}</div>`;
+  el.querySelectorAll(".cfg-open").forEach((b) => b.addEventListener("click", async () => {
+    const sel = document.getElementById("tenantPicker");
+    sel.value = b.dataset.id;
+    await loadTenantIntoEditor(b.dataset.id);
+    document.getElementById("editorPanel").scrollIntoView({ behavior: "smooth" });
+  }));
+}
+document.getElementById("tenantSearch").addEventListener("input", renderTenantCards);
 
 function renderLogTabs() {
   const el = document.getElementById("logTabs");
@@ -939,7 +973,7 @@ function renderLogTable(entries) {
     return `<tr>${cells}${viewCell}</tr>`;
   }).join("");
   const head = cols.map((c) => `<th>${esc(c)}</th>`).join("") + (showViewAction ? "<th></th>" : "");
-  return `<div class="log-table-wrap"><table class="log-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
+  return `<div class="tbl-wrap"><table class="log-table"><thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 function downloadFile(filename, content, mime) {
@@ -973,21 +1007,53 @@ document.getElementById("exportCsvBtn").addEventListener("click", () => {
   downloadFile(`${activeLogType}-export.csv`, toCsv(currentLogEntries), "text/csv");
 });
 
+let allLogEntries = [];
+let logPage = 1;
+
+function filteredLogs() {
+  const q = document.getElementById("logSearch").value.trim().toLowerCase();
+  if (!q) return allLogEntries;
+  return allLogEntries.filter((e) => JSON.stringify(e).toLowerCase().includes(q));
+}
+
+function renderLogs() {
+  const el = document.getElementById("logsBody");
+  const pager = document.getElementById("logPager");
+  const size = Number(document.getElementById("logLimit").value) || 25;
+  const rows = filteredLogs();
+  currentLogEntries = rows;                       // exports follow the active filter
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  logPage = Math.min(logPage, pages);
+  const slice = rows.slice((logPage - 1) * size, logPage * size);
+  el.innerHTML = slice.length ? renderLogTable(slice) : '<div class="empty">No entries match.</div>';
+  el.querySelectorAll(".view-convo-btn").forEach((btn) => {
+    btn.addEventListener("click", () => AdminShell.openConversationTranscript(btn.dataset.session, btn.dataset.tenant));
+  });
+  const from = rows.length ? (logPage - 1) * size + 1 : 0;
+  pager.innerHTML = `<span>${from}–${Math.min(logPage * size, rows.length)} of ${rows.length}${rows.length !== allLogEntries.length ? ` (filtered from ${allLogEntries.length})` : ""}</span>
+    <span class="pages"><button id="pgPrev" ${logPage <= 1 ? "disabled" : ""}>← Prev</button><span>Page ${logPage} / ${pages}</span><button id="pgNext" ${logPage >= pages ? "disabled" : ""}>Next →</button></span>`;
+  document.getElementById("pgPrev").onclick = () => { logPage--; renderLogs(); };
+  document.getElementById("pgNext").onclick = () => { logPage++; renderLogs(); };
+}
+
 async function loadLogs() {
   const el = document.getElementById("logsBody");
-  const n = document.getElementById("logLimit").value;
+  const tenant = document.getElementById("logTenantFilter").value;
   el.innerHTML = '<div class="empty">Loading…</div>';
   try {
-    const data = await api(`/api/admin/logs?type=${activeLogType}&n=${n}`);
-    currentLogEntries = data.entries;
-    el.innerHTML = renderLogTable(data.entries);
-    el.querySelectorAll(".view-convo-btn").forEach((btn) => {
-      btn.addEventListener("click", () => AdminShell.openConversationTranscript(btn.dataset.session, btn.dataset.tenant));
-    });
+    // Server caps at 200 per request; we fetch the max and page/filter client-side.
+    const data = await api(`/api/admin/logs?type=${activeLogType}&n=200${tenant ? `&tenantId=${encodeURIComponent(tenant)}` : ""}`);
+    allLogEntries = data.entries;
+    logPage = 1;
+    renderLogs();
   } catch (err) {
     el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
+    document.getElementById("logPager").innerHTML = "";
   }
 }
+document.getElementById("logSearch").addEventListener("input", () => { logPage = 1; renderLogs(); });
+document.getElementById("logLimit").addEventListener("change", () => { logPage = 1; renderLogs(); });
+document.getElementById("logTenantFilter").addEventListener("change", loadLogs);
 
 document.getElementById("reloadBtn").addEventListener("click", async () => {
   const status = document.getElementById("reloadStatus");
@@ -1010,7 +1076,6 @@ document.getElementById("reloadBtn").addEventListener("click", async () => {
 });
 
 document.getElementById("refreshLogsBtn").addEventListener("click", loadLogs);
-document.getElementById("logLimit").addEventListener("change", loadLogs);
 
 renderLogTabs();
 loadOverview();

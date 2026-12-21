@@ -22,55 +22,63 @@
 </head>
 <body>
 
-  <section class="panel">
-    <div class="panel-head">
-      <h2>Upload</h2>
-      <select id="tenantFilter"><option value="">Select tenant…</option></select>
-    </div>
-    <div class="panel-body">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
-        <input type="text" id="countryInput" placeholder="Country (optional — e.g. United Kingdom)" style="width:240px;" />
-        <input type="text" id="categoryInput" placeholder="Category (optional — e.g. study-visa)" style="width:220px;" />
-        <input type="text" id="dateInput" placeholder="Date (optional — YYYY-MM-DD)" style="width:180px;" />
-        <button id="uploadBtn" class="primary">Upload</button>
-      </div>
-      <div class="status-line" style="margin-top:6px;">Allowed: PDF, DOCX, TXT, MD, CSV, HTML, JSON — up to 25MB. Leave country/category/date blank for tenant-general content (visible for every question) — or leave them blank and let a <span class="mono">.md</span> file's own metadata block auto-fill them, same as batch upload does. Date drives recency-ranking for "latest" questions.</div>
-      <div id="uploadProgressWrap" style="display:none; margin-top:10px;">
-        <div class="status-line" id="uploadProgressLabel">Uploading…</div>
-        <div class="progress-bar"><div class="progress-bar-fill" id="uploadProgressFill" style="width:0%;"></div></div>
-      </div>
-      <div id="activeJobs" style="margin-top:12px;"></div>
-      <div id="uploadError" class="status-line err" style="margin-top:8px;"></div>
-    </div>
-  </section>
+  <div class="toolbar">
+    <select id="tenantFilter"><option value="">Select tenant…</option></select>
+    <span class="status-line">Pick a tenant to upload to and manage its documents.</span>
+  </div>
 
   <section class="panel">
     <div class="panel-head">
-      <h2>Batch upload</h2>
+      <h2>Add documents</h2>
+      <div class="seg" id="uploadTabs" style="margin:0">
+        <button data-pane="single" class="active">Single file</button><button data-pane="batch">Batch</button>
+      </div>
     </div>
     <div class="panel-body">
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <input type="file" id="batchFileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
-        <button id="batchUploadBtn" class="primary">Upload all</button>
+      <div class="tabpane" id="pane-single">
+        <label class="dropzone" id="dropSingle">
+          <span class="big">⬆</span><span><b>Drop a file here</b> or click to browse</span>
+          <span class="picked status-line" id="pickedSingle">Allowed: PDF, DOCX, TXT, MD, CSV, HTML, JSON — up to 25MB. Leave country/category/date blank for tenant-general content (visible for every question) — or leave them blank and let a <span class="mono">.md</span> file's own metadata block auto-fill them, same as batch upload does. Date drives recency-ranking for "latest" questions.</span>
+          <input type="file" id="fileInput" accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
+        </label>
+        <div class="cfg-grid" style="margin:14px 0 0">
+          <label class="field">Country <span class="status-line">(optional)</span><input type="text" id="countryInput" placeholder="e.g. United Kingdom" /></label>
+          <label class="field">Category <span class="status-line">(optional)</span><input type="text" id="categoryInput" placeholder="e.g. study-visa" /></label>
+          <label class="field">Date <span class="status-line">(optional)</span><input type="text" id="dateInput" placeholder="YYYY-MM-DD" /></label>
+        </div>
+        <div class="row between" style="margin-top:4px"><span id="uploadError" class="status-line err"></span><button id="uploadBtn" class="primary">Upload</button></div>
+        <div id="uploadProgressWrap" style="display:none; margin-top:10px;">
+          <div class="status-line" id="uploadProgressLabel">Uploading…</div>
+          <div class="progress-bar"><div class="progress-bar-fill" id="uploadProgressFill" style="width:0%;"></div></div>
+        </div>
+        <div id="activeJobs" style="margin-top:12px;"></div>
       </div>
-      <div class="status-line" style="margin-top:6px;">
-        Select many files at once (your file picker supports multi-select — ctrl/cmd-click, or shift-click a range).
+
+      <div class="tabpane" id="pane-batch" hidden>
+        <label class="dropzone" id="dropBatch">
+          <span class="big">⬆</span><span><b>Drop many files here</b> or click to browse</span>
+          <span class="picked status-line" id="pickedBatch">Multi-select supported</span>
+          <input type="file" id="batchFileInput" multiple accept=".pdf,.docx,.txt,.md,.csv,.html,.htm,.json" />
+        </label>
+        <div class="status-line" style="margin:12px 0;line-height:1.55">Select many files at once (your file picker supports multi-select — ctrl/cmd-click, or shift-click a range).
         For each <span class="mono">.md</span> file, country/category/date are auto-detected from its own metadata block if present
         (<span class="mono">**Country:**</span> / <span class="mono">**Category:**</span> or <span class="mono">**Research Domains:**</span> / <span class="mono">**Date:**</span> lines) —
-        no need to tag files by hand. Files without that metadata block are ingested as tenant-general content.
+        no need to tag files by hand. Files without that metadata block are ingested as tenant-general content.</div>
+        <div class="row between"><span id="batchError" class="status-line err"></span><button id="batchUploadBtn" class="primary">Upload all</button></div>
+        <div id="batchProgressWrap" style="display:none; margin-top:10px;">
+          <div class="status-line" id="batchProgressLabel">Uploading…</div>
+          <div class="progress-bar"><div class="progress-bar-fill" id="batchProgressFill" style="width:0%;"></div></div>
+        </div>
+        <div id="batchResult" style="margin-top:12px;"></div>
       </div>
-      <div id="batchProgressWrap" style="display:none; margin-top:10px;">
-        <div class="status-line" id="batchProgressLabel">Uploading…</div>
-        <div class="progress-bar"><div class="progress-bar-fill" id="batchProgressFill" style="width:0%;"></div></div>
-      </div>
-      <div id="batchResult" style="margin-top:12px;"></div>
-      <div id="batchError" class="status-line err" style="margin-top:8px;"></div>
     </div>
   </section>
 
   <section class="panel">
-    <div class="panel-head"><h2>Files</h2><button id="refreshFilesBtn">Refresh</button></div>
+    <div class="panel-head">
+      <h2>Files</h2>
+      <div class="toolbar"><input type="text" id="fileSearch" class="search" placeholder="Search files…" /><button id="refreshFilesBtn">Refresh</button></div>
+    </div>
     <div class="panel-body" id="filesBody"><div class="empty">Select a tenant to see its files.</div></div>
   </section>
 
@@ -374,32 +382,69 @@ async function trackBatchJobs(jobs) {
 }
 
 // --- Files ---
+let allFiles = [];
+let filePage = 1;
+const FILE_PAGE = 15;
+
 async function loadFiles() {
   const el = document.getElementById("filesBody");
-  if (!selectedTenant) { el.innerHTML = '<div class="empty">Select a tenant to see its files.</div>'; return; }
+  if (!selectedTenant) { allFiles = []; el.innerHTML = '<div class="empty">Select a tenant to see its files.</div>'; return; }
   el.innerHTML = '<div class="empty">Loading…</div>';
   try {
     const data = await api(`/api/admin/kb/${encodeURIComponent(selectedTenant)}/files`);
-    if (!data.files.length) { el.innerHTML = '<div class="empty">No files ingested yet for this tenant.</div>'; return; }
-    el.innerHTML = `<table><thead><tr><th>File</th><th>Country</th><th>Characters</th><th>Ingested</th><th></th></tr></thead><tbody>
-      ${data.files.map((f) => `
-        <tr>
-          <td class="mono">${esc(f.filename)}</td>
-          <td>${f.country ? esc(f.country) : '<span class="status-line">general</span>'}${f.category ? ` <span class="badge locked">${esc(f.category)}</span>` : ""}</td>
-          <td>${f.characters?.toLocaleString() ?? "—"}</td>
-          <td>${fmtDate(f.ingestedAt)}</td>
-          <td style="text-align:right; white-space:nowrap;">
-            <button class="reindex-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Reindex</button>
-            <button class="danger delete-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Delete</button>
-          </td>
-        </tr>`).join("")}
-      </tbody></table>`;
-    el.querySelectorAll(".reindex-btn").forEach((btn) => btn.addEventListener("click", () => reindexFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
-    el.querySelectorAll(".delete-btn").forEach((btn) => btn.addEventListener("click", () => deleteFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
+    allFiles = data.files;
+    filePage = 1;
+    renderFiles();
   } catch (err) {
     el.innerHTML = `<div class="empty">Failed to load: ${esc(err.message)}</div>`;
   }
 }
+
+function renderFiles() {
+  const el = document.getElementById("filesBody");
+  if (!allFiles.length) { el.innerHTML = '<div class="empty">No files ingested yet for this tenant.</div>'; return; }
+  const q = document.getElementById("fileSearch").value.trim().toLowerCase();
+  const rows = allFiles.filter((f) => !q || [f.filename, f.country, f.category].some((s) => String(s || "").toLowerCase().includes(q)));
+  const pages = Math.max(1, Math.ceil(rows.length / FILE_PAGE));
+  filePage = Math.min(filePage, pages);
+  const slice = rows.slice((filePage - 1) * FILE_PAGE, filePage * FILE_PAGE);
+  el.innerHTML = `<div class="tbl-wrap"><table><thead><tr><th>File</th><th>Country / category</th><th>Characters</th><th>Ingested</th><th></th></tr></thead><tbody>
+    ${slice.map((f) => `
+      <tr>
+        <td class="mono">${esc(f.filename)}</td>
+        <td>${f.country ? esc(f.country) : '<span class="status-line">general</span>'}${f.category ? ` <span class="badge locked">${esc(f.category)}</span>` : ""}</td>
+        <td>${f.characters?.toLocaleString() ?? "—"}</td>
+        <td>${fmtDate(f.ingestedAt)}</td>
+        <td style="text-align:right; white-space:nowrap;">
+          <button class="reindex-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Reindex</button>
+          <button class="danger delete-btn" data-file="${esc(f.filename)}" data-country="${esc(f.country || "")}" data-category="${esc(f.category || "")}">Delete</button>
+        </td>
+      </tr>`).join("") || '<tr><td colspan="5"><div class="empty">No files match.</div></td></tr>'}
+    </tbody></table></div>
+    <div class="pager"><span>${rows.length} file${rows.length === 1 ? "" : "s"}</span>
+      <span class="pages"><button id="fPrev" ${filePage <= 1 ? "disabled" : ""}>← Prev</button><span>Page ${filePage} / ${pages}</span><button id="fNext" ${filePage >= pages ? "disabled" : ""}>Next →</button></span></div>`;
+  el.querySelectorAll(".reindex-btn").forEach((btn) => btn.addEventListener("click", () => reindexFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
+  el.querySelectorAll(".delete-btn").forEach((btn) => btn.addEventListener("click", () => deleteFile(btn.dataset.file, btn.dataset.country, btn.dataset.category)));
+  document.getElementById("fPrev").onclick = () => { filePage--; renderFiles(); };
+  document.getElementById("fNext").onclick = () => { filePage++; renderFiles(); };
+}
+document.getElementById("fileSearch").addEventListener("input", () => { filePage = 1; renderFiles(); });
+
+// Upload tabs + drag-and-drop (sets the real <input type=file>, so existing upload code is unchanged)
+document.getElementById("uploadTabs").addEventListener("click", (e) => {
+  const pane = e.target.dataset.pane; if (!pane) return;
+  document.querySelectorAll("#uploadTabs button").forEach((b) => b.classList.toggle("active", b.dataset.pane === pane));
+  document.getElementById("pane-single").hidden = pane !== "single";
+  document.getElementById("pane-batch").hidden = pane !== "batch";
+});
+[["dropSingle", "fileInput", "pickedSingle"], ["dropBatch", "batchFileInput", "pickedBatch"]].forEach(([zoneId, inputId, labelId]) => {
+  const zone = document.getElementById(zoneId), input = document.getElementById(inputId), label = document.getElementById(labelId);
+  const show = () => { if (input.files.length) { label.textContent = input.files.length === 1 ? input.files[0].name : `${input.files.length} files selected`; label.classList.add("picked"); } };
+  input.addEventListener("change", show);
+  ["dragenter", "dragover"].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((ev) => zone.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.remove("over"); }));
+  zone.addEventListener("drop", (e) => { if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; show(); } });
+});
 
 async function reindexFile(filename, country, category) {
   const errEl = document.getElementById("uploadError");

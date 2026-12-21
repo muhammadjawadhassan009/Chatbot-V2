@@ -1,3 +1,4 @@
+try{document.documentElement.dataset.theme=localStorage.getItem("ib-admin-theme")||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark")}catch{}
 // Renders the persistent sidebar + status rail shared by every admin page,
 // and a couple of tiny UI helpers (toast). Each page calls
 // AdminShell.mount({ active, title, subtitle }) once, near the top of its
@@ -33,12 +34,14 @@ const AdminShell = (() => {
           <div class="status-rail" id="statusRail">
             <div class="status-row"><span class="status-dot"></span> Checking status…</div>
           </div>
+          <button class="theme-btn ghost" id="themeBtn">◐ Switch theme</button>
           <a class="logout-link" id="logoutLink" href="#">Log out</a>
         </div>
       </aside>
       <div class="app-main">
         <div class="topbar">
-          <div>
+          <button class="menu-btn ghost" id="menuBtn" aria-label="Menu">☰</button>
+          <div style="flex:1;min-width:0">
             <h1>${title}</h1>
             ${subtitle ? `<div class="page-sub">${subtitle}</div>` : ""}
           </div>
@@ -65,6 +68,12 @@ const AdminShell = (() => {
       }
     });
 
+    document.getElementById("menuBtn").addEventListener("click", () => document.getElementById("adminSidebar").classList.toggle("open"));
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+      document.documentElement.dataset.theme = next;
+      try { localStorage.setItem("ib-admin-theme", next); } catch {}
+    });
     loadStatus();
     return contentEl;
   }
